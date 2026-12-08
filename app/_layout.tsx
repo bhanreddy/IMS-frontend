@@ -1,15 +1,14 @@
+import { useSchoolRouteFeatureGuard } from '../src/hooks/useFeatures';
 import { Stack } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { CustomAlertProvider, ensurePortalRoot } from '../src/components/CustomAlert';
-export { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { validateBuildConfig } from '../src/constants/school';
 import '../src/i18n';
-import { AuthService } from '../src/services/authService';
 import { AuthProvider, useAuth } from '../src/hooks/useAuth';
 import { ThemeProvider, ThemeContext } from '../src/context/ThemeContext';
 import { ThemeProvider as NavThemeProvider, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
-import { useContext, useState, useEffect } from 'react';
+import { useContext, useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, Platform, StyleSheet, Alert, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -51,16 +50,23 @@ import FestivalPosterGate from '../src/components/FestivalPosterGate';
 import PopupQueueProvider from '../src/features/popups/components/PopupQueueProvider';
 import { TourProvider, TourOverlayHost } from '../src/features/app-tour';
 import { selectDisposableVersionCacheKeys } from '../src/utils/updateCachePolicy';
+import StartupSplashHandoff from '../src/components/StartupSplashHandoff';
 
-// Keep the splash screen visible while we fetch resources
-SplashScreen.preventAutoHideAsync();
+export { default as ErrorBoundary } from '../src/components/RouteErrorBoundary';
+
+// Keep one native launch screen until local identity and privacy are ready.
+void SplashScreen.preventAutoHideAsync().catch(() => {});
+
+function hideSplash() {
+  void SplashScreen.hideAsync().catch(() => {});
+}
 
 export default function Layout() {
-  const [loaded, error] = useFonts({
+  // Preload icons alongside local session restoration, never ahead of it.
+  useFonts({
     ...FontAwesome5.font
   });
 
-  const [appReady, setAppReady] = useState(false);
   const [buildConfigError, setBuildConfigError] = useState<string | null>(null);
   const { updateRequired } = useVersionCheck();
   const playUpdate = usePlayStoreUpdate(updateRequired);
@@ -84,7 +90,7 @@ export default function Layout() {
       const stale = keys.filter((k) => k.startsWith('mlkit_tx_') || k.startsWith('tx_cache_'));
       if (stale.length > 0) await AsyncStorage.multiRemove(stale);
     };
-    clearOldCache();
+    void clearOldCache().catch(() => {});
 
     // Cache invalidation based on app version updates
     const checkAppVersion = async () => {
@@ -103,7 +109,7 @@ export default function Layout() {
       }
       await AsyncStorage.setItem('app_version', currentVersion);
     };
-    checkAppVersion();
+    void checkAppVersion().catch(() => {});
 
     // Note: scheduleMidnightCheck was removed from AuthService if it existed
   }, []);
@@ -111,30 +117,23 @@ export default function Layout() {
   // Initialize notification channels once at app startup
   useEffect(() => {
     if (Platform.OS === 'android') {
-      notificationManager.createChannels();
+      void notificationManager.createChannels().catch(() => {});
     }
   }, []);
 
 
 
-  useEffect(() => {
-    if (loaded || error) {
-      setAppReady(true);
-      SplashScreen.hideAsync();
-    }
-  }, [loaded, error]);
-
-  if (!appReady) {
-    return null;
-  }
-
   if (updateRequired) {
-    return <ForceUpdateScreen update={playUpdate} />;
+    return (
+      <View style={styles.gestureRoot} onLayout={hideSplash}>
+        <ForceUpdateScreen update={playUpdate} />
+      </View>
+    );
   }
 
   if (buildConfigError && __DEV__) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#ffebe6', padding: 24, justifyContent: 'center' }}>
+      <View onLayout={hideSplash} style={{ flex: 1, backgroundColor: '#ffebe6', padding: 24, justifyContent: 'center' }}>
         <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#DE350B', marginBottom: 12 }}>
           Build Configuration Error
         </Text>
@@ -151,20 +150,33 @@ export default function Layout() {
   }
 
   return (
-    <AuthProvider>
-      <ThemeProvider>
-        <KeyboardProvider>
-          <CustomAlertProvider>
-            <TourProvider><ThemeSyncWrapper playUpdate={playUpdate} /></TourProvider>
-          </CustomAlertProvider>
-        </KeyboardProvider>
-      </ThemeProvider>
-    </AuthProvider>);
-
+    <View style={[styles.gestureRoot, { backgroundColor: '#FFFFFF' }]}>
+      <AuthProvider>
+        <ThemeProvider>
+          <KeyboardProvider>
+            <CustomAlertProvider>
+              <TourProvider><ThemeSyncWrapper playUpdate={playUpdate} /></TourProvider>
+            </CustomAlertProvider>
+          </KeyboardProvider>
+        </ThemeProvider>
+      </AuthProvider>
+    </View>
+  );
 }
 
 function ThemeSyncWrapper({ playUpdate }: { playUpdate: PlayStoreUpdateController }) {
   const { theme, isDark } = useContext(ThemeContext);
+  const [privacyReady, setPrivacyReady] = useState(false);
+  const onPrivacyReady = useCallback((ready: boolean) => setPrivacyReady(ready), []);
+  const { user, role, authChecked, loading } = useAuth();
+  const userId = user?.userId ?? user?.id;
+  const { refreshReminder } = playUpdate;
+
+  // Run for every login role, including account and portal switches.
+  useEffect(() => {
+    if (authChecked && !loading && userId) void refreshReminder();
+  }, [authChecked, loading, userId, role, refreshReminder]);
+
   const getSchoolHeader = useSchoolHeader();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -212,7 +224,10 @@ function ThemeSyncWrapper({ playUpdate }: { playUpdate: PlayStoreUpdateControlle
               { backgroundColor: theme.colors.background },
             ]}
           >
-            <AppUpdateBanner update={playUpdate} />
+            {/* Keep the shared update reminder above every role's navigator. */}
+            <View style={styles.updateBannerHost}>
+              <AppUpdateBanner update={playUpdate} />
+            </View>
             <AuthGate>
               <Stack
                 screenOptions={{
@@ -229,6 +244,7 @@ function ThemeSyncWrapper({ playUpdate }: { playUpdate: PlayStoreUpdateControlle
                 <Stack.Screen name="library" options={{ headerShown: false }} />
                 <Stack.Screen name="Screen" options={{ headerShown: false }} />
                 <Stack.Screen name="notifications" options={{ headerShown: false }} />
+                <Stack.Screen name="my-attendance" options={{ headerShown: false }} />
                 <Stack.Screen name="updates" options={{ headerShown: false }} />
               </Stack>
             </AuthGate>
@@ -244,12 +260,11 @@ function ThemeSyncWrapper({ playUpdate }: { playUpdate: PlayStoreUpdateControlle
         <TourOverlayHost />
 
         <Toast config={toastConfig} />
-        {/* Global Animated Splash Screen Overlay removed - now native AnimatedSplash handles this */}
-
         {/* Fingerprint lock — last child so it covers every screen, toast, and
             overlay above. Renders nothing on web/Tauri or for accounts that
             have not opted in. */}
-        <FingerprintLockGate />
+        <StartupSplashHandoff privacyReady={privacyReady} />
+        <FingerprintLockGate onReadyChange={onPrivacyReady} />
       </GestureHandlerRootView>
     </NavThemeProvider>);
 
@@ -261,7 +276,8 @@ const styles = StyleSheet.create({
     flex: 1,
     position: 'relative',
   },
-  stackShell: { flex: 1 },
+  stackShell: { flex: 1, minHeight: 0 },
+  updateBannerHost: { flexShrink: 0, zIndex: 1, elevation: 1 },
 });
 
 /**
@@ -270,6 +286,7 @@ const styles = StyleSheet.create({
  * Renders nothing visually.
  */
 function NavigationReady() {
+  useSchoolRouteFeatureGuard();
   useAdminScreenUsage();
   const { user, authChecked } = useAuth();
   useAuthGuard();

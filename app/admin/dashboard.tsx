@@ -1,3 +1,5 @@
+import SelfAttendanceEntry from '../../src/components/attendance/SelfAttendanceEntry';
+import { useFeatures } from '../../src/hooks/useFeatures';
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BackHandler,
@@ -47,10 +49,8 @@ import {
   SchoolStoryAuthor,
 } from "../../src/services/schoolStoriesService";
 import { supabase } from "../../src/services/supabaseConfig";
-import {
-  buildAdminQuickActions,
-  ADMIN_CORE_QUICK_ACTIONS as coreActions,
-} from "../../src/constants/adminQuickActions";
+import { buildAdminQuickActions } from "../../src/constants/adminQuickActions";
+import { ADMIN_CORE_QUICK_ACTIONS as coreActions } from "../../src/config/adminCoreQuickActions";
 import { rankQuickActionsByUsage } from "../../src/utils/quickActionRanking";
 import { useAdminQuickActionUsage } from "../../src/hooks/useAdminQuickActionUsage";
 import { SCHOOL_NAME } from "../../src/constants/school";
@@ -307,13 +307,14 @@ export default function AdminDashboard() {
       return () => subscription.remove();
     }, [refreshAccess]),
   );
+  const { isRouteEnabled } = useFeatures();
   const quickActions = useMemo(() => {
     const legacyActions = buildAdminQuickActions(t);
     const legacyOrder = new Map(
       legacyActions.map((action, index) => [action.route, index]),
     );
     const permitted = [...coreActions, ...legacyActions].filter(
-      (item) => !item.permission || hasPermission(item.permission),
+      (item) => isRouteEnabled(item.route) && (!item.permission || hasPermission(item.permission)),
     );
     return rankQuickActionsByUsage(
       permitted
@@ -329,7 +330,7 @@ export default function AdminDashboard() {
         ),
       usage,
     );
-  }, [t, hasPermission, usage]);
+  }, [t, hasPermission, usage, isRouteEnabled]);
   const runAction = (route: string) => {
     setQuickOpen(false);
     navigate(route);
@@ -585,7 +586,7 @@ export default function AdminDashboard() {
   const metricColumns = contentWidth >= 1080 ? 6 : contentWidth >= 720 ? 3 : 2;
   const metrics = (
     <View style={[s.metrics, { flexWrap: "wrap", gap: compact ? 10 : 14 }]}>
-      {metricItems.map((item, index) => (
+      {metricItems.filter(item => isRouteEnabled(item.route)).map((item, index) => (
         <View
           key={item.label}
           style={{
@@ -1243,7 +1244,11 @@ export default function AdminDashboard() {
           "insights",
           "stories",
         ];
-  const dashboardCards = cardOrder.flatMap((id) =>
+  const featureRoutes: Partial<Record<DashboardSection, string>> = {
+    finance: '/admin/finance', calendar: '/admin/calendar', pulse: '/admin/analytics',
+    insights: '/admin/analytics', stories: '/admin/school-stories',
+  };
+  const dashboardCards = cardOrder.filter(id => !featureRoutes[id] || isRouteEnabled(featureRoutes[id]!)).flatMap((id) =>
     !visible[id] || !availableSections.includes(id)
       ? []
       : id === "pulse"
@@ -1303,6 +1308,7 @@ export default function AdminDashboard() {
                 entering={reducedMotion ? undefined : FadeIn.duration(260)}
                 style={[s.content, { gap: compact ? 20 : 28 }]}
               >
+        <SelfAttendanceEntry />
                 <PaymentDueBanner />
                 <DashboardWelcome
                   greeting={greeting}
