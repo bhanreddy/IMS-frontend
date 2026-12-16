@@ -1,3 +1,4 @@
+import { APP_LABEL } from '@/src/config/appVariant';
 import { writeFileSync } from 'node:fs';
 import { buildStudentQrPdfHtml, buildStudentQrPdfHtmlFromSvgs, LOGIN_QR_CARDS_PER_PAGE, studentQrPdfFilename } from './qrPdfGenerator';
 import type { IssuedLoginQr } from './types';
@@ -47,7 +48,7 @@ describe('student login QR A4 layout', () => {
     expect(html).toContain('ADM-2026-0000001082');
     expect(html).toContain('శ్రీమతి వెంకట నరసింహ రాజు రెడ్డి అన్నపూర్ణ');
     expect(html).not.toContain('password');
-    expect(html).toContain('Open SchoolIMS, then scan to sign in');
+    expect(html).toContain(`Open ${APP_LABEL}, then scan to sign in`);
     expect(html).toContain('Anyone with this card can sign in as this student');
   });
 

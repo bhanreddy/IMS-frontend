@@ -277,12 +277,13 @@ const sectionHead = (num: string, title: string) => `
   </div>`;
 
 export async function buildAdmissionFormHtml(data: AdmissionFormData): Promise<string> {
-  const logoBase64 = await loadLogoAsBase64(SCHOOL_CONFIG.logo);
+  const brand = { ...SCHOOL_CONFIG };
+  const logoBase64 = await loadLogoAsBase64(brand.logo);
   const logoHtml = logoBase64
-    ? `<img src="${logoBase64}" class="logo" alt="" />`
-    : `<div class="logo-fallback">${escapeHtml(SCHOOL_CONFIG.name.slice(0, 2).toUpperCase())}</div>`;
+    ? `<img src="${escapeHtml(logoBase64)}" class="logo" alt="" />`
+    : `<div class="logo-fallback">${escapeHtml(brand.name.slice(0, 2).toUpperCase())}</div>`;
   const watermarkHtml = logoBase64
-    ? `<img src="${logoBase64}" class="watermark" alt="" />`
+    ? `<img src="${escapeHtml(logoBase64)}" class="watermark" alt="" />`
     : '';
 
   const photoSource = data.photoUri
@@ -296,11 +297,11 @@ export async function buildAdmissionFormHtml(data: AdmissionFormData): Promise<s
     : `<div class="photo-empty"><span>Passport<br/>Photo</span></div>`;
 
   const schoolMetaLine = [
-    SCHOOL_CONFIG.contact ? `Tel ${SCHOOL_CONFIG.contact}` : '',
-    SCHOOL_CONFIG.email || '',
-    SCHOOL_CONFIG.schoolCode && SCHOOL_CONFIG.schoolCode !== 'NA' ? `Code ${SCHOOL_CONFIG.schoolCode}` : '',
-    SCHOOL_CONFIG.cbseAffiliationNo && SCHOOL_CONFIG.cbseAffiliationNo !== 'NA'
-      ? `Aff. ${SCHOOL_CONFIG.cbseAffiliationNo}` : '',
+    brand.contact ? `Tel ${brand.contact}` : '',
+    brand.email || '',
+    brand.schoolCode && brand.schoolCode !== 'NA' ? `Code ${brand.schoolCode}` : '',
+    brand.cbseAffiliationNo && brand.cbseAffiliationNo !== 'NA'
+      ? `Aff. ${brand.cbseAffiliationNo}` : '',
   ].filter(Boolean).join('  ·  ');
 
   const parentsHtml = data.parents.length
@@ -800,9 +801,9 @@ export async function buildAdmissionFormHtml(data: AdmissionFormData): Promise<s
           <header class="letterhead">
             ${logoHtml}
             <div class="school-block">
-              <div class="school-name">${escapeHtml(SCHOOL_CONFIG.name)}</div>
-              ${SCHOOL_CONFIG.tagline ? `<div class="school-tag">${escapeHtml(SCHOOL_CONFIG.tagline)}</div>` : ''}
-              ${SCHOOL_CONFIG.address ? `<div class="school-addr">${escapeHtml(SCHOOL_CONFIG.address)}${SCHOOL_RECOGNITION_LINE ? `  ·  ${escapeHtml(SCHOOL_RECOGNITION_LINE)}` : ''}</div>` : ''}
+              <div class="school-name">${escapeHtml(brand.name)}</div>
+              ${brand.tagline ? `<div class="school-tag">${escapeHtml(brand.tagline)}</div>` : ''}
+              ${brand.address ? `<div class="school-addr">${escapeHtml(brand.address)}${SCHOOL_RECOGNITION_LINE ? `  ·  ${escapeHtml(SCHOOL_RECOGNITION_LINE)}` : ''}</div>` : ''}
               ${schoolMetaLine ? `<div class="school-meta">${escapeHtml(schoolMetaLine)}</div>` : ''}
             </div>
             <div class="seal-mark">
@@ -881,7 +882,7 @@ export async function buildAdmissionFormHtml(data: AdmissionFormData): Promise<s
               <div class="d-text">
                 <strong>Declaration.</strong>
                 I hereby declare that the information furnished above is true and correct to the best of my knowledge.
-                I agree to abide by the rules and regulations of <strong>${escapeHtml(SCHOOL_CONFIG.name)}</strong>.
+                I agree to abide by the rules and regulations of <strong>${escapeHtml(brand.name)}</strong>.
               </div>
             </div>
           </section>

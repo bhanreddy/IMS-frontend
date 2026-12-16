@@ -3,14 +3,14 @@ import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pres
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import AppTextInput from '../AppTextInput';
-import { askGeminiWithDiaryPhoto, copyDiaryGeminiQuestion, DIARY_TELUGU_PROMPT, GEMINI_PLAY_STORE, openGeminiWebsite } from '../../services/diaryGeminiService';
+import { askGeminiWithDiaryPhoto, copyDiaryGeminiQuestion, DIARY_QUESTION_PROMPT, GEMINI_PLAY_STORE, openGeminiWebsite } from '../../services/diaryGeminiService';
 import { shareDiaryPhoto } from './document/diaryPhotoFiles';
 
 export default function DiaryGeminiHelp({ uri, onClose }: { uri: string; onClose: () => void }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const label = (key: string) => t(`studentDiary.gemini.${key}`);
-  const [prompt, setPrompt] = useState(DIARY_TELUGU_PROMPT);
+  const [prompt, setPrompt] = useState(DIARY_QUESTION_PROMPT);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

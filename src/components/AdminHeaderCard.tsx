@@ -1,3 +1,4 @@
+import { IS_REGIONAL } from '@/src/config/appVariant';
 import React, { useCallback, useMemo, useRef } from 'react';
 import {
     View,
@@ -22,12 +23,13 @@ import Animated, {
 import { useTranslation } from 'react-i18next';
 
 import { SCHOOL_CONFIG } from '../constants/schoolConfig';
+import { useSchoolBrand } from '../hooks/useSchoolBrand';
 import { useTheme } from '../hooks/useTheme';
 import { useQuickAccountSwitch } from '../hooks/useQuickAccountSwitch';
 import QuickAccountPickerSheet from './QuickAccountPickerSheet';
 
 const FALLBACK_AVATAR = 'https://cdn-icons-png.flaticon.com/512/4333/4333609.png';
-const SCHOOL_IMAGE = require('../../assets/images/schoolImage.png');
+
 const SCHOOL_ASPECT = 16 / 9;
 
 /** Faint school-themed icons layered behind card content */
@@ -114,6 +116,7 @@ const AdminHeaderCard: React.FC<AdminHeaderCardProps> = ({
     embedded = false,
     dense = false,
 }) => {
+    const { name: schoolName, logo, onLogoError } = useSchoolBrand();
     const isLogin = variant === 'login';
     const { t } = useTranslation();
     const { theme, isDark } = useTheme();
@@ -287,7 +290,6 @@ const AdminHeaderCard: React.FC<AdminHeaderCardProps> = ({
 
     const avatarUri = photoUrl || FALLBACK_AVATAR;
     const accountCount = accounts.length;
-    const schoolName = t('schoolRibbon.brandName', { defaultValue: SCHOOL_CONFIG.name });
     const resolvedName = displayName ?? schoolName;
     const resolvedRole = isLogin ? (tagline ?? roleLabel) : roleLabel;
     const badgeLabel = portalBadge ?? 'ADMIN';
@@ -708,7 +710,7 @@ const AdminHeaderCard: React.FC<AdminHeaderCardProps> = ({
                         <View style={styles.schoolAtmosphere} pointerEvents="none">
                             <SchoolDecorIcons isDark={isDark} accent={schoolCerulean} gold={gold} compact={compact} />
                             <View style={[styles.schoolImageClip, schoolImageStyle]}>
-                                <Image source={SCHOOL_IMAGE} style={styles.schoolImage} />
+                                <Image source={IS_REGIONAL ? logo : require('../../assets/images/schoolImage.png')} onError={onLogoError} style={styles.schoolImage} />
                             </View>
 
                             {/* Soft tint — merge illustration into pastel clay */}
@@ -780,13 +782,11 @@ const AdminHeaderCard: React.FC<AdminHeaderCardProps> = ({
                                 <View style={styles.topRow}>
                                     <View style={styles.schoolBadge}>
                                         <View style={styles.schoolLogoWrap}>
-                                            <Image source={SCHOOL_CONFIG.logo} style={styles.schoolLogo} />
+                                            <Image source={logo} onError={onLogoError} style={styles.schoolLogo} />
                                         </View>
                                         <MaterialCommunityIcons name="school" size={11} color={gold} style={{ marginLeft: 6 }} />
                                         <Text style={styles.schoolName} numberOfLines={1}>
-                                            {t('schoolRibbon.brandName', {
-                                                defaultValue: SCHOOL_CONFIG.name,
-                                            })}
+                                            {schoolName}
                                         </Text>
                                     </View>
                                 </View>
@@ -802,7 +802,7 @@ const AdminHeaderCard: React.FC<AdminHeaderCardProps> = ({
                                             style={styles.avatarRing}
                                         >
                                             <View style={styles.avatarInner}>
-                                                <Image source={SCHOOL_CONFIG.logo} style={styles.logoAvatar} />
+                                                <Image source={logo} onError={onLogoError} style={styles.logoAvatar} />
                                             </View>
                                         </LinearGradient>
                                     </View>

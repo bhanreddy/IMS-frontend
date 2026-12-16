@@ -1,3 +1,4 @@
+import { APP_LABEL } from '@/src/config/appVariant';
 import { useStaffQrStyles } from '../library/useStaffQrStyles';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -207,7 +208,7 @@ function PreviewModal({ credential, school, onClose, onRegenerated, staffAppeara
                 <Image source={SCHOOL_CONFIG.logo} style={styles.previewLogo} resizeMode="contain" />
               )}
               <Text style={styles.previewSchool}>{brand.name}</Text>
-              <Text style={styles.previewScanHint}>Open SchoolIMS, then scan to sign in</Text>
+              <Text style={styles.previewScanHint}>Open {APP_LABEL}, then scan to sign in</Text>
               <View style={styles.qrPreviewWrap}>
                 <QRCode value={credential.qrPayload} size={216} ecl="M" quietZone={24} />
               </View>

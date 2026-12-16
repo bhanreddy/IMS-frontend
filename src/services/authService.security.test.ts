@@ -1,3 +1,4 @@
+jest.mock('../config/brand.json', () => ({ mode: 'fixed' }));
 /* eslint-disable import/first, @typescript-eslint/no-require-imports */
 jest.mock('../constants/school', () => ({
   SCHOOL_ID: 12,

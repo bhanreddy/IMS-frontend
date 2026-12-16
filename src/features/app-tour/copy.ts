@@ -1,3 +1,4 @@
+import { localizedLabels } from '../../config/regionalText';
 import type { TourLocale } from './types';
 const en = {
   appTour: 'App Tour', tagline: 'A little guidance. A lot more confidence.', subtitle: 'Learn your school tools, one step at a time.', welcome: 'Welcome tour', tasks: 'Learn a task',
@@ -33,4 +34,4 @@ const te: typeof en = {
   partialDone: 'మీ పురోగతి సేవ్ అయింది. కొన్ని అధ్యాయాలు ఇంకా పూర్తి కాలేదు; వాటి కోసం పూర్తి మార్గదర్శనాన్ని కొనసాగించండి.', chapterProgress: 'అధ్యాయం పురోగతి',
   switched: 'మీ పోర్టల్ మారింది. ఈ ప్రొఫైల్ కోసం యాప్ టూర్‌ను తెరవండి.', disabled: 'ఈ విడుదలలో టూర్‌లు ప్రారంభించబడలేదు.',
 };
-export const tourCopy = (locale: TourLocale) => locale === 'te' ? te : en;
+export const tourCopy = (locale: TourLocale) => locale === 'te' ? te : localizedLabels(en, locale);

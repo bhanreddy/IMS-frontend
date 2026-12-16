@@ -1,3 +1,4 @@
+import { localizedLabels } from '../../config/regionalText';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../hooks/useAuth';
@@ -61,7 +62,7 @@ export default function FamilyPrivacy({ staff = false }: { staff?: boolean }) {
   const { isStudent } = useAuth();
   const identity = usePrivacyIdentity();
   const language = isTelugu(i18n.language) ? 'te' : 'en';
-  const title = copy[language].title;
+  const title = localizedLabels(copy[language], i18n.language).title;
   const header = staff
     ? <StaffHeader title={title} showBackButton minimal />
     : <StudentHeader title={title} showBackButton showSettingsButton={false} />;
@@ -73,7 +74,8 @@ export default function FamilyPrivacy({ staff = false }: { staff?: boolean }) {
 }
 
 function PrivacyDetails({ identity, isFamily, language }: { identity: PrivacyIdentity; isFamily: boolean; language: PrivacyLanguage }) {
-  const labels = copy[language];
+  const { i18n } = useTranslation();
+  const labels = localizedLabels(copy[language], i18n.language);
   const [guardian, setGuardian] = useState<GuardianPrivacy | null>(null);
   const [requests, setRequests] = useState<PrivacyRequest[] | null>(null);
   const [studentId, setStudentId] = useState<PrivacyId | null>();

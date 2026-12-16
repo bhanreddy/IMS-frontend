@@ -1,12 +1,13 @@
 import { stopDriverLocationUpdates, reconcileDriverTracking } from '../services/driverLocationTask';
-import React, { createContext, useContext, useEffect, useState, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react';
 import { useNavigationContainerRef } from 'expo-router';
 import { resetPortalNavigation } from '../utils/portalNavigation';
 import { AppState, AppStateStatus, Platform } from 'react-native';
 import { supabase } from '../services/supabaseConfig';
 import { AuthService, isInternalSessionSwap } from '../services/authService';
 import { AuthSession, ValidatedUser } from '../types/auth';
-import { SCHOOL_ID } from '../constants/school';
+import { parseSchoolId, setActiveSchool } from '../constants/school';
+import { useSchoolProfile } from './useSchoolBrand';
 import { suppressTransientApiAlerts } from '../services/apiClient';
 import { isStudentRole } from '../utils/roleHelpers';
 import { clearBackupRefreshToken } from '../services/secureTokenStore';
@@ -97,7 +98,11 @@ const AuthContext = createContext<AuthContextType>({
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const rootNavigation = useNavigationContainerRef();
-  const [session, setSession] = useState<AuthSession | null>(null);
+  const [session, setReactSession] = useState<AuthSession | null>(null);
+  const setSession = useCallback((next: AuthSession | null) => {
+    setActiveSchool(next?.validatedUser ?? null);
+    setReactSession(next);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [authChecked, setAuthChecked] = useState(false);
   const [portalContexts, setPortalContexts] = useState<PortalContextsPayload | null>(null);
@@ -112,7 +117,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const user = session?.validatedUser || null;
   const role = user?.role?.code || null;
   const isStudent = isStudentRole(role);
-  const schoolId = user ? SCHOOL_ID : null;
+  const schoolId = parseSchoolId(user?.schoolId);
+  useSchoolProfile(schoolId, user?.userId ?? null);
 
   useEffect(() => {
     if (!authChecked) return;
@@ -457,9 +463,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const signIn = async (email: string, pass: string) => {
+  const signIn = async (email: string, pass: string, expectedSchoolId?: number) => {
     signingOut.current = false;
-    const result = await AuthService.signIn(email, pass);
+    const result = expectedSchoolId
+      ? await AuthService.signIn(email, pass, expectedSchoolId)
+      : await AuthService.signIn(email, pass);
     if (result.session) {
       authSessionSnapshotRef.current = result.session;
       sessionRef.current = result.session;

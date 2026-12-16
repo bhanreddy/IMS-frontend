@@ -38,7 +38,7 @@ const ReadAloudButton = memo(function ReadAloudButton({
     lastErrorSequence.current = error.sequence;
     Alert.alert(
       t('readAloud.errorTitle', 'Audio unavailable'),
-      error.code === 'missing-telugu-voice'
+      error.code === 'missing-telugu-voice' || error.code === 'missing-kannada-voice'
         ? t(
           'readAloud.teluguVoiceMissing',
           'Install the Telugu voice in your device Text-to-speech settings once, then it will work offline.'

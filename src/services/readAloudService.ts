@@ -2,7 +2,7 @@ import * as Speech from 'expo-speech';
 import { acquireAudio, releaseAudio } from './audioOwner';
 
 export type ReadAloudStatus = 'idle' | 'loading' | 'speaking';
-export type ReadAloudErrorCode = 'missing-telugu-voice' | 'speech-failed';
+export type ReadAloudErrorCode = 'missing-telugu-voice' | 'missing-kannada-voice' | 'speech-failed';
 
 export type ReadAloudSnapshot = {
   activeId: string | null;
@@ -14,7 +14,7 @@ export type ReadAloudSnapshot = {
   };
 };
 
-type SpeechLanguage = 'en-IN' | 'te-IN';
+type SpeechLanguage = 'en-IN' | 'te-IN' | 'kn-IN';
 
 type SpeechSegment = {
   text: string;
@@ -46,6 +46,8 @@ function normalizeText(text: string): string {
 
 export function detectSpeechLanguage(text: string): SpeechLanguage {
   const teluguCount = text.match(TELUGU_CHARACTERS)?.length ?? 0;
+  const kannadaCount = text.match(/[\u0C80-\u0CFF]/g)?.length ?? 0;
+  if (kannadaCount > teluguCount) return 'kn-IN';
   const latinCount = text.match(LATIN_CHARACTERS)?.length ?? 0;
 
   // Telugu text often contains English abbreviations and names. If Telugu script is
@@ -181,12 +183,13 @@ async function toggle(
   if (sequence !== operationSequence) return;
 
   const voiceByLanguage = new Map(voiceEntries);
-  if (languages.includes('te-IN') && confirmedMissingVoices.has('te-IN')) {
+  const missing = languages.find(lang => lang !== 'en-IN' && confirmedMissingVoices.has(lang));
+  if (missing) {
     releaseAudio('read-aloud');
     publish({
       activeId: null,
       status: 'idle',
-      error: { id, code: 'missing-telugu-voice', sequence: ++errorSequence },
+      error: { id, code: missing === 'kn-IN' ? 'missing-kannada-voice' : 'missing-telugu-voice', sequence: ++errorSequence },
     });
     return;
   }
@@ -203,7 +206,7 @@ async function toggle(
     Speech.speak(segment.text, {
       language: segment.language,
       voice: voiceByLanguage.get(segment.language),
-      rate: segment.language === 'te-IN' ? 0.88 : 0.92,
+      rate: segment.language !== 'en-IN' ? 0.88 : 0.92,
       pitch: 1,
       onStart: () => {
         if (sequence === operationSequence) {

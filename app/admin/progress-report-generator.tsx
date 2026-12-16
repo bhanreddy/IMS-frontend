@@ -1,3 +1,4 @@
+import { APP_LOGO } from '../../src/config/appLogo';
 import { TourTarget, TourScrollView } from '@/src/features/app-tour';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -301,7 +302,7 @@ async function resolveProgressReportLogo(remoteLogoUrl?: string | null): Promise
     const encoded = await toBase64Uri(remote);
     if (encoded) return encoded;
   }
-  return (await bundledAssetToBase64Uri(SCHOOL_CONFIG.logo as number)) ?? '';
+  return (await bundledAssetToBase64Uri(APP_LOGO)) ?? '';
 }
 
 function applyClassRanks(

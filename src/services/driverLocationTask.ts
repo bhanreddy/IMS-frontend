@@ -106,9 +106,9 @@ async function scope(): Promise<Scope | null> {
 }
 async function identityMatches(s: Scope) {
   const session = (await supabase.auth.getSession()).data.session;
-  return session?.user.id === s.authUserId && (await getActiveContextId()) === s.contextId && SCHOOL_ID === s.schoolId;
+  return session?.user.id === s.authUserId && (await getActiveContextId()) === s.contextId && (!SCHOOL_ID || SCHOOL_ID === s.schoolId);
 }
-const same = (a: Scope | null, b: Scope) => a?.session_id === b.session_id && a?.trip_id === b.trip_id && a?.authUserId === b.authUserId && a?.contextId === b.contextId;
+const same = (a: Scope | null, b: Scope) => a?.session_id === b.session_id && a?.trip_id === b.trip_id && a?.authUserId === b.authUserId && a?.schoolId === b.schoolId && a?.contextId === b.contextId;
 async function readQueue(s: Scope): Promise<QueuedDriverFix[]> {
   try {
     return JSON.parse((await AsyncStorage.getItem(queueKey(s))) || '[]');
@@ -197,6 +197,7 @@ export async function flushQueuedBusLocations(busId: string): Promise<number> {
       }, {
         silent: true,
         timeoutMs: 15000,
+        schoolId: s.schoolId,
         transportIdentity: {
           authUserId: s.authUserId,
           contextId: s.contextId
@@ -396,6 +397,7 @@ export async function reconcileDriverTracking() {
     } | null;
   }>('/transport/driver/my-trip', undefined, {
     silent: true,
+    schoolId: s.schoolId,
     transportIdentity: {
       authUserId: s.authUserId,
       contextId: s.contextId

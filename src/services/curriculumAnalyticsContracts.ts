@@ -128,6 +128,7 @@ export interface CurriculumEventEnvelope<TPayload = AnyCurriculumPayload> {
 
 export interface QueuedAnalyticsEvent {
   queue_id: string;
+  owner_id: string;
   event: CurriculumEventEnvelope;
   status: QueueItemStatus;
   attempt_count: number;

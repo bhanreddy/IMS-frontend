@@ -20,7 +20,6 @@ jest.mock('../services/authService', () => ({ AuthService: {
   applyPortalContext: jest.fn(),
   signIn: jest.fn(), signInWithQr: jest.fn(),
 }, isInternalSessionSwap: jest.fn(() => false) }));
-jest.mock('../constants/school', () => ({ SCHOOL_ID: 12 }));
 jest.mock('../services/apiClient', () => ({ suppressTransientApiAlerts: jest.fn() }));
 jest.mock('../services/secureTokenStore', () => ({ clearBackupRefreshToken: jest.fn() }));
 jest.mock('../services/fingerprintGate', () => ({ requireFingerprintForVaultAccount: jest.fn() }));

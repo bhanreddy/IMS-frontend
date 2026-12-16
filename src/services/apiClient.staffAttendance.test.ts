@@ -1,9 +1,9 @@
 /* eslint-disable import/first */
-jest.mock('../constants/school', () => ({ SCHOOL_ID: 12, API_URL: 'https://pilot.invalid/api/v1' }));
+jest.mock('../constants/school', () => ({ getSchoolScope: () => ({ schoolId: 12, userId: 'staff-1' }), API_URL: 'https://pilot.invalid/api/v1' }));
 jest.mock('../components/CustomAlert', () => ({ showAlert: jest.fn() }));
 jest.mock('@react-native-community/netinfo', () => ({ fetch: jest.fn(async () => ({ isConnected: true, isInternetReachable: true })) }));
 jest.mock('./supabaseConfig', () => ({ supabase: { auth: {
-  getSession: jest.fn(async () => ({ data: { session: { access_token: 'test-token', expires_at: Date.now() / 1000 + 3600 } } })),
+  getSession: jest.fn(async () => ({ data: { session: { access_token: 'test-token', user: { id: 'staff-1' }, expires_at: Date.now() / 1000 + 3600 } } })),
   refreshSession: jest.fn(),
 } } }));
 jest.mock('./deviceId', () => ({ getOrCreateDeviceId: jest.fn(async () => 'installation-1') }));
@@ -63,7 +63,7 @@ it('fails closed when device proof signing fails', async () => {
 });
 it('keeps ordinary expired-token recovery available', async () => {
   fetchMock.mockResolvedValueOnce(response(401, { error: 'Unauthorized' }));
-  (supabase.auth.refreshSession as jest.Mock).mockResolvedValue({ data: { session: { access_token: 'refreshed', refresh_token: 'refresh' } } });
+  (supabase.auth.refreshSession as jest.Mock).mockResolvedValue({ data: { session: { access_token: 'refreshed', refresh_token: 'refresh', user: { id: 'staff-1' } } } });
   await api.post('/attendance/v2/verify', {});
   expect(supabase.auth.refreshSession).toHaveBeenCalledTimes(1);
   expect(fetchMock).toHaveBeenCalledTimes(2);

@@ -1,3 +1,4 @@
+import { offlineKey, captureOfflineOwner } from './offlineScope';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { SCHOOL_ID } from '../constants/school';
@@ -12,13 +13,14 @@ export interface QueuedAttendanceSubmission {
   lastError?: string;
 }
 
-const QUEUE_PREFIX = `@app_${SCHOOL_ID}_attendance_queue_`;
 
 // A refresh and reconnect can flush together. Serialize mutations per teacher
 // so an in-flight flush cannot erase a newly queued submission.
 const queueOperations = new Map<string, Promise<unknown>>();
 function serialize<T>(teacherId: string, operation: () => Promise<T>): Promise<T> {
-  const next = (queueOperations.get(teacherId) || Promise.resolve()).catch(() => {}).then(operation);
+  const verify = captureOfflineOwner();
+  teacherId = offlineKey(teacherId);
+  const next = (queueOperations.get(teacherId) || Promise.resolve()).catch(() => {}).then(() => { verify(); return operation(); });
   queueOperations.set(teacherId, next);
   void next.finally(() => {
     if (queueOperations.get(teacherId) === next) queueOperations.delete(teacherId);
@@ -27,7 +29,7 @@ function serialize<T>(teacherId: string, operation: () => Promise<T>): Promise<T
 }
 
 export function attendanceQueueKey(teacherId: string): string {
-  return `${QUEUE_PREFIX}${teacherId || 'global'}`;
+  return offlineKey(`@app_${SCHOOL_ID}_attendance_queue_${teacherId || 'global'}`);
 }
 
 export const attendanceOfflineQueue = {
@@ -57,6 +59,7 @@ export const attendanceOfflineQueue = {
    * Enqueue an attendance submission
    */
   async enqueue(teacherId: string, payload: MarkAttendanceRequest): Promise<QueuedAttendanceSubmission> {
+    const verifyOwner = captureOfflineOwner();
     return serialize(teacherId, async () => {
       const item: QueuedAttendanceSubmission = {
         id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
@@ -76,6 +79,7 @@ export const attendanceOfflineQueue = {
           )
       );
       const next = [item, ...filtered];
+      verifyOwner();
       await this.writeQueue(teacherId, next);
       return item;
     });
@@ -85,6 +89,7 @@ export const attendanceOfflineQueue = {
    * Flush queued submissions when back online
    */
   async flush(teacherId: string): Promise<{ flushed: number; remaining: number; rejected: number }> {
+    const verifyOwner = captureOfflineOwner();
     return serialize(teacherId, async () => {
       const net = await NetInfo.fetch();
       const online = net.isConnected && net.isInternetReachable !== false;
@@ -101,6 +106,7 @@ export const attendanceOfflineQueue = {
       const remaining: QueuedAttendanceSubmission[] = [];
 
       for (const item of items) {
+        verifyOwner();
         try {
           const result = await AttendanceService.markAttendance(item.payload);
           if (result.success === false || !Number.isFinite(result.count) || result.count !== item.payload.records.length) {
@@ -120,6 +126,7 @@ export const attendanceOfflineQueue = {
         }
       }
 
+      verifyOwner();
       await this.writeQueue(teacherId, remaining);
       return { flushed, remaining: remaining.length, rejected };
     });

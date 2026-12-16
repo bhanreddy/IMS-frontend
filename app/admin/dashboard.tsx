@@ -1,3 +1,4 @@
+import { useSchoolBrand } from '@/src/hooks/useSchoolBrand';
 import SelfAttendanceEntry from '../../src/components/attendance/SelfAttendanceEntry';
 import { useFeatures } from '../../src/hooks/useFeatures';
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -53,7 +54,7 @@ import { buildAdminQuickActions } from "../../src/constants/adminQuickActions";
 import { ADMIN_CORE_QUICK_ACTIONS as coreActions } from "../../src/config/adminCoreQuickActions";
 import { rankQuickActionsByUsage } from "../../src/utils/quickActionRanking";
 import { useAdminQuickActionUsage } from "../../src/hooks/useAdminQuickActionUsage";
-import { SCHOOL_NAME } from "../../src/constants/school";
+
 import DashboardWebSidebar, {
   DASHBOARD_SIDEBAR_COLLAPSED,
   DASHBOARD_SIDEBAR_EXPANDED,
@@ -121,6 +122,7 @@ export default function AdminDashboard() {
   const { user } = useAuth();
   const { hasPermission } = usePermissions();
   const { t } = useTranslation();
+  const { name: schoolName } = useSchoolBrand();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -1316,7 +1318,7 @@ export default function AdminDashboard() {
                   displayName={user?.displayName || "Administrator"}
                   photoUrl={user?.photoUrl}
                   userId={user?.userId}
-                  school={SCHOOL_NAME}
+                  school={schoolName}
                   date={now}
                   diary={stats.data?.diaryEntriesToday}
                   collected={
@@ -1480,7 +1482,7 @@ export default function AdminDashboard() {
                 <AppTourQuickAction portal="admin" />
                 <View style={[s.footer, { borderTopColor: p.line }]}>
                   <Text style={{ color: p.secondary, fontSize: 10 }}>
-                    {SCHOOL_NAME} · Administration workspace
+                    {schoolName} · Administration workspace
                   </Text>
                   <View
                     style={{

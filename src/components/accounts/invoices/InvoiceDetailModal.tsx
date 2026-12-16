@@ -13,7 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Invoice } from '../../../types/invoices';
 import { accountsPalette } from '../../../styles/clayTokens';
-import { SCHOOL_CONFIG } from '../../../constants/schoolConfig';
+import { useSchoolBrand } from '../../../hooks/useSchoolBrand';
 import { copyToClipboard } from '../../../utils/copyToClipboard';
 import { invoiceSweep } from './InvoiceHoverStyles';
 import { INVOICE_STATUS_META } from './InvoiceStatusTokens';
@@ -52,6 +52,7 @@ export function InvoiceDetailModal({
   onDownload,
   onOpenLedger,
 }: InvoiceDetailModalProps) {
+  const { name: schoolName } = useSchoolBrand();
   const [copied, setCopied] = useState(false);
   const styles = useMemo(() => getStyles(isDark), [isDark]);
 
@@ -107,7 +108,7 @@ export function InvoiceDetailModal({
             <View style={styles.bannerTop}>
               <View style={styles.bannerTitleGroup}>
                 <Text style={styles.schoolEyebrow} numberOfLines={1}>
-                  {SCHOOL_CONFIG.name}
+                  {schoolName}
                 </Text>
                 <View style={styles.invoiceRefRow}>
                   <Text style={styles.invoiceTitle}>{invoiceNo}</Text>

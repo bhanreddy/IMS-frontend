@@ -1,3 +1,4 @@
+import { regionalText } from '../../config/regionalText';
 import { useSettingsPageStyles, SettingsPageHeading } from '../../components/SettingsPage';
 import { SettingsAction, SettingsToggle } from '../../components/SettingsSection';
 import { SettingsDesign as D } from '../../theme/themes';
@@ -37,7 +38,7 @@ export default function AttendanceCalendarAdmin() {
 function AttendanceCalendarAdminInner() {
   const presentation = useSettingsPageStyles();
   const { p, c, language } = useAttendanceUI(); const { user } = useAuth();
-  const te = language.startsWith('te'); const text = (en: string, telugu: string) => te ? telugu : en;
+  const te = language.startsWith('te'); const text = (en: string, telugu: string) => te ? telugu : regionalText(en, language);
   const [loaded, setLoaded] = useState<PolicyResponse | null>(null); const [policy, setPolicy] = useState<AttendancePolicy | null>(null);
   const [enabled, setEnabled] = useState(false); const [reason, setReason] = useState(''); const [message, setMessage] = useState('');
   const [halfWeight, setHalfWeight] = useState('0.5');

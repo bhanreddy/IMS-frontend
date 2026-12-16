@@ -1,3 +1,6 @@
+import { APP_LABEL, IS_NAMMA, IS_REGIONAL, LOCAL_LANGUAGE } from '@/src/config/appVariant';
+import { regionalText } from '@/src/config/regionalText';
+import { useSchoolBrand } from '@/src/hooks/useSchoolBrand';
 import { TourTarget, TourScrollView } from '@/src/features/app-tour';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
@@ -78,7 +81,8 @@ export default function AdminSettings() {
     const styles = useMemo(() => getStyles(isDark, isWide, isDesktop, isMobileSmall), [isDark, isWide, isDesktop, isMobileSmall]);
 
     const { t, i18n } = useTranslation();
-    const router = useRouter();
+    const { name: schoolName } = useSchoolBrand();
+  const router = useRouter();
     const { user, role, signOut } = useAuth();
     const nexCoinsAvailable = useNexCoinsAvailability();
     const canManagePrivacy = role === 'admin' || user?.roles?.includes('admin');
@@ -177,7 +181,7 @@ export default function AdminSettings() {
     };
 
     const showAccounts = matchesCategory('preferences') && matchesSearch(['accounts', 'switch account', 'linked school profiles', 'organization', 'institution']);
-    const showGeneral = matchesCategory('preferences') && matchesSearch(['general', 'dark mode', 'theme', 'appearance', 'language', 'telugu', 'english', 'localization']);
+    const showGeneral = matchesCategory('preferences') && matchesSearch(['general', 'dark mode', 'theme', 'appearance', 'language', LOCAL_LANGUAGE === 'kn' ? 'kannada' : 'telugu', 'english', 'localization']);
     const showRanking = matchesCategory('academic') && matchesSearch(['academic', 'result ranking', 'competition', 'attendance tie-break', 'consecutive ranks', 'marks', 'report cards', 'grading']);
     const showParentPortal = matchesCategory('portal') && matchesSearch(['parent portal', 'parent profile pictures', 'camera', 'photo upload', 'permission', 'governance']);
     const showSecurity = matchesCategory('security') && matchesSearch(['security', 'fingerprint', 'biometrics', 'password', 'change password', 'credentials', 'session']);
@@ -216,7 +220,7 @@ export default function AdminSettings() {
             `)}
             <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
             <TourTarget id="screen.admin-settings.overview">
-                <AdminHeader title="Settings" showBackButton={true} showProfileButton={false} />
+                <AdminHeader title={regionalText("Settings", i18n.language)} showBackButton={true} showProfileButton={false} />
             </TourTarget>
 
             <TourTarget id="screen.admin-settings.workspace" native>
@@ -273,7 +277,7 @@ export default function AdminSettings() {
                                     <View style={styles.schoolBadge}>
                                         <Ionicons name="business" size={12} color={SETTINGS_TOKENS.brand.secondary} />
                                         <Text style={styles.schoolBadgeText} >
-                                            {SCHOOL_CONFIG.name}
+                                            {schoolName}
                                         </Text>
                                     </View>
                                 </View>
@@ -333,7 +337,7 @@ export default function AdminSettings() {
                             />
                             <TextInput
                                 style={styles.searchInput}
-                                placeholder="Search settings…"
+                                placeholder={regionalText("Search settings\u2026", i18n.language)}
                                 placeholderTextColor={isDark ? SETTINGS_TOKENS.text.secondaryDark : SETTINGS_TOKENS.text.tertiaryLight}
                                 value={searchQuery}
                                 onChangeText={setSearchQuery}
@@ -436,7 +440,7 @@ export default function AdminSettings() {
                             {showAccounts && (
                                 <Group
                                     appearance="admin"
-                                    title="School & Accounts"
+                                    title={regionalText("School & Accounts", i18n.language)}
                                     subtitle="Your active school and linked accounts"
                                     delay={130}
                                     icon="business"
@@ -449,7 +453,7 @@ export default function AdminSettings() {
                                         iconColor={isDark ? SETTINGS_TOKENS.brand.secondaryOnDark : SETTINGS_TOKENS.brand.secondary}
                                         iconBg={isDark ? 'rgba(88,101,217,0.16)' : SETTINGS_TOKENS.brand.secondaryLight}
                                         label={SWITCH_ACCOUNT_SETTINGS.label}
-                                        sublabel="Move between your linked schools and accounts."
+                                        sublabel={regionalText("Move between your linked schools and accounts.", i18n.language)}
                                         badge="Instant"
                                         badgeBg={isDark ? 'rgba(7,155,125,0.16)' : SETTINGS_TOKENS.semantic.successLight}
                                         badgeColor={SETTINGS_TOKENS.semantic.success}
@@ -460,8 +464,8 @@ export default function AdminSettings() {
                                         icon="information-circle"
                                         iconColor={SETTINGS_TOKENS.semantic.info}
                                         iconBg={isDark ? 'rgba(57,120,207,0.16)' : SETTINGS_TOKENS.semantic.infoLight}
-                                        label="Active Institution"
-                                        sublabel={`${SCHOOL_CONFIG.name} · Code: ${SCHOOL_CONFIG.schoolCode || '46117'}`}
+                                        label={regionalText("Active Institution", i18n.language)}
+                                        sublabel={SCHOOL_CONFIG.schoolCode ? `${schoolName} · Code: ${SCHOOL_CONFIG.schoolCode}` : schoolName}
                                         isLast
                                         badge="Live Profile"
                                         badgeBg={isDark ? 'rgba(7,155,125,0.16)' : SETTINGS_TOKENS.semantic.successLight}
@@ -474,7 +478,7 @@ export default function AdminSettings() {
                             {showGeneral && (
                                 <Group
                                     appearance="admin"
-                                    title="Appearance & Language"
+                                    title={regionalText("Appearance & Language", i18n.language)}
                                     subtitle="A workspace that feels familiar"
                                     delay={160}
                                     icon="color-palette"
@@ -486,7 +490,7 @@ export default function AdminSettings() {
                                         icon="moon"
                                         iconColor={isDark ? SETTINGS_TOKENS.brand.secondaryOnDark : SETTINGS_TOKENS.brand.secondary}
                                         iconBg={isDark ? 'rgba(88,101,217,0.16)' : SETTINGS_TOKENS.brand.secondaryLight}
-                                        label="Dark Mode"
+                                        label={regionalText("Dark Mode", i18n.language)}
                                         sublabel={isDark ? 'A softer appearance for low-light environments.' : 'Use a softer appearance in low light.'}
                                         badge={isDark ? 'Dark' : 'Light'}
                                         badgeBg={isDark ? 'rgba(88,101,217,0.2)' : SETTINGS_TOKENS.brand.secondaryLight}
@@ -506,19 +510,19 @@ export default function AdminSettings() {
                                         icon="language"
                                         iconColor={SETTINGS_TOKENS.semantic.info}
                                         iconBg={isDark ? 'rgba(57,120,207,0.16)' : SETTINGS_TOKENS.semantic.infoLight}
-                                        label="Language"
-                                        sublabel="Show navigation and labels in Telugu."
-                                        badge={i18n.language === 'te' ? 'తెలుగు (Telugu)' : 'English'}
-                                        badgeBg={i18n.language === 'te' ? (isDark ? 'rgba(7,155,125,0.16)' : SETTINGS_TOKENS.semantic.successLight) : (isDark ? SETTINGS_TOKENS.surfaces.cardElevatedDark : SETTINGS_TOKENS.surfaces.borderSubtleLight)}
-                                        badgeColor={i18n.language === 'te' ? SETTINGS_TOKENS.semantic.success : (isDark ? SETTINGS_TOKENS.text.secondaryDark : SETTINGS_TOKENS.text.secondaryLight)}
+                                        label={regionalText('Language', i18n.language)}
+                                        sublabel={regionalText('Show navigation and labels in Telugu.', i18n.language)}
+                                        badge={i18n.language === LOCAL_LANGUAGE ? (IS_NAMMA ? 'ಕನ್ನಡ (Kannada)' : 'తెలుగు (Telugu)') : 'English'}
+                                        badgeBg={i18n.language === LOCAL_LANGUAGE ? (isDark ? 'rgba(7,155,125,0.16)' : SETTINGS_TOKENS.semantic.successLight) : (isDark ? SETTINGS_TOKENS.surfaces.cardElevatedDark : SETTINGS_TOKENS.surfaces.borderSubtleLight)}
+                                        badgeColor={i18n.language === LOCAL_LANGUAGE ? SETTINGS_TOKENS.semantic.success : (isDark ? SETTINGS_TOKENS.text.secondaryDark : SETTINGS_TOKENS.text.secondaryLight)}
                                         isLast
                                         rightElement={
                                             <SettingsToggle
                                                 trackColor={{ false: isDark ? SETTINGS_TOKENS.surfaces.borderDark : SETTINGS_TOKENS.surfaces.borderLight, true: SETTINGS_TOKENS.brand.primary }}
                                                 thumbColor="#FFFFFF"
-                                                onValueChange={(val) => { i18n.changeLanguage(val ? 'te' : 'en').catch(console.error); }}
-                                                value={i18n.language === 'te'}
-                                                accessibilityLabel="Toggle Telugu language"
+                                                onValueChange={(val) => { i18n.changeLanguage(val ? LOCAL_LANGUAGE : 'en').catch(console.error); }}
+                                                value={i18n.language === LOCAL_LANGUAGE}
+                                                accessibilityLabel={regionalText('Toggle Telugu language', i18n.language)}
                                             />
                                         }
                                     />
@@ -529,7 +533,7 @@ export default function AdminSettings() {
                             {showRanking && (
                                 <Group
                                     appearance="admin"
-                                    title="Academic Ranking Policy"
+                                    title={regionalText("Academic Ranking Policy", i18n.language)}
                                     subtitle="Policy used across report cards, merit lists, and class ranks"
                                     delay={190}
                                     icon="ribbon"
@@ -664,7 +668,7 @@ export default function AdminSettings() {
                             {showParentPortal && (
                                 <Group
                                     appearance="admin"
-                                    title="Parent Portal Governance"
+                                    title={regionalText("Parent Portal Governance", i18n.language)}
                                     subtitle="Control what families can update"
                                     delay={210}
                                     icon="shield-outline"
@@ -676,7 +680,7 @@ export default function AdminSettings() {
                                         icon="camera"
                                         iconColor={SETTINGS_TOKENS.semantic.success}
                                         iconBg={isDark ? 'rgba(7,155,125,0.16)' : SETTINGS_TOKENS.semantic.successLight}
-                                        label="Parent Profile Pictures"
+                                        label={regionalText("Parent Profile Pictures", i18n.language)}
                                         sublabel={
                                             parentPhotoUploadEnabled
                                                 ? 'Parents can upload and update profile pictures.'
@@ -708,7 +712,7 @@ export default function AdminSettings() {
                             {showSecurity && (
                                 <Group
                                     appearance="admin"
-                                    title="Security & Verification"
+                                    title={regionalText("Security & Verification", i18n.language)}
                                     subtitle="Manage your credentials and sign-in preferences"
                                     delay={240}
                                     icon="lock-closed"
@@ -743,8 +747,8 @@ export default function AdminSettings() {
                                         icon="key"
                                         iconColor={isDark ? SETTINGS_TOKENS.brand.secondaryOnDark : SETTINGS_TOKENS.brand.secondary}
                                         iconBg={isDark ? 'rgba(88,101,217,0.16)' : SETTINGS_TOKENS.brand.secondaryLight}
-                                        label="Change Password"
-                                        sublabel="Update the password you use to sign in."
+                                        label={regionalText("Change Password", i18n.language)}
+                                        sublabel={regionalText("Update the password you use to sign in.", i18n.language)}
                                         onPress={() => router.push('/change-password')}
                                         rightElement={chevron}
                                     />
@@ -753,8 +757,8 @@ export default function AdminSettings() {
                                         icon="shield-checkmark"
                                         iconColor={SETTINGS_TOKENS.semantic.success}
                                         iconBg={isDark ? 'rgba(7,155,125,0.16)' : SETTINGS_TOKENS.semantic.successLight}
-                                        label="Session Security"
-                                        sublabel="End-to-end encrypted session with automatic idle timeout"
+                                        label={regionalText("Session Security", i18n.language)}
+                                        sublabel={regionalText("End-to-end encrypted session with automatic idle timeout", i18n.language)}
                                         isLast
                                         badge="High Integrity"
                                         badgeBg={isDark ? 'rgba(7,155,125,0.16)' : SETTINGS_TOKENS.semantic.successLight}
@@ -767,7 +771,7 @@ export default function AdminSettings() {
                             {showSupport && (
                                 <Group
                                     appearance="admin"
-                                    title="Support & Legal Center"
+                                    title={regionalText("Support & Legal Center", i18n.language)}
                                     subtitle="Get help and understand our policies"
                                     delay={280}
                                     icon="help-buoy"
@@ -778,8 +782,8 @@ export default function AdminSettings() {
                                         icon="help-buoy"
                                         iconColor={isDark ? SETTINGS_TOKENS.brand.onDark : SETTINGS_TOKENS.brand.primary}
                                         iconBg={isDark ? 'rgba(113,56,216,0.16)' : SETTINGS_TOKENS.brand.primaryLight}
-                                        label="Help Center & FAQs"
-                                        sublabel="Find answers with the NexSyrus support team."
+                                        label={regionalText("Help Center & FAQs", i18n.language)}
+                                        sublabel={regionalText("Find answers with the NexSyrus support team.", i18n.language)}
                                         badge="WhatsApp Live"
                                         badgeBg={isDark ? 'rgba(7,155,125,0.16)' : SETTINGS_TOKENS.semantic.successLight}
                                         badgeColor={SETTINGS_TOKENS.semantic.success}
@@ -790,8 +794,8 @@ export default function AdminSettings() {
                                         icon="shield-checkmark"
                                         iconColor={SETTINGS_TOKENS.semantic.info}
                                         iconBg={isDark ? 'rgba(57,120,207,0.16)' : SETTINGS_TOKENS.semantic.infoLight}
-                                        label="Privacy Policy"
-                                        sublabel="How we protect student and staff data."
+                                        label={regionalText("Privacy Policy", i18n.language)}
+                                        sublabel={regionalText("How we protect student and staff data.", i18n.language)}
                                         onPress={() => Linking.openURL('https://schoolims.nexsyrus.com/privacy')}
                                         rightElement={chevron}
                                     />
@@ -799,8 +803,8 @@ export default function AdminSettings() {
                                         icon="document-text-outline"
                                         iconColor={SETTINGS_TOKENS.semantic.info}
                                         iconBg={SETTINGS_TOKENS.semantic.infoLight}
-                                        label="Privacy operations"
-                                        sublabel="Review privacy requests, guardian consent, and school exports."
+                                        label={regionalText("Privacy operations", i18n.language)}
+                                        sublabel={regionalText("Review privacy requests, guardian consent, and school exports.", i18n.language)}
                                         onPress={() => router.push('/admin/privacy')}
                                         rightElement={chevron}
                                     />}
@@ -808,8 +812,8 @@ export default function AdminSettings() {
                                         icon="chatbubbles-outline"
                                         iconColor={SETTINGS_TOKENS.semantic.success}
                                         iconBg={SETTINGS_TOKENS.semantic.successLight}
-                                        label="WhatsApp communication"
-                                        sublabel="Manage the optional school channel, budget, and credits."
+                                        label={regionalText("WhatsApp communication", i18n.language)}
+                                        sublabel={regionalText("Manage the optional school channel, budget, and credits.", i18n.language)}
                                         onPress={() => router.push('/admin/whatsapp')}
                                         rightElement={chevron}
                                     />
@@ -817,7 +821,7 @@ export default function AdminSettings() {
                                         icon="wallet-outline"
                                         iconColor={SETTINGS_TOKENS.brand.primary}
                                         iconBg={SETTINGS_TOKENS.semantic.infoLight}
-                                        label="Nex Coins"
+                                        label={regionalText("Nex Coins", i18n.language)}
                                         sublabel={t('nex_coins.settings', 'View your wallet and top-up history.')}
                                         onPress={() => router.push('/admin/nex-coins' as Href)}
                                         rightElement={chevron}
@@ -826,8 +830,8 @@ export default function AdminSettings() {
                                         icon="megaphone-outline"
                                         iconColor={SETTINGS_TOKENS.semantic.warning}
                                         iconBg={isDark ? 'rgba(217,145,40,0.16)' : SETTINGS_TOKENS.semantic.warningLight}
-                                        label="Transparent Ad Model"
-                                        sublabel="Learn how advertising supports the platform."
+                                        label={regionalText("Transparent Ad Model", i18n.language)}
+                                        sublabel={regionalText("Learn how advertising supports the platform.", i18n.language)}
                                         onPress={() => (router as any).push('/why-ads')}
                                         rightElement={chevron}
                                     />
@@ -835,8 +839,8 @@ export default function AdminSettings() {
                                         icon="logo-whatsapp"
                                         iconColor={SETTINGS_TOKENS.semantic.success}
                                         iconBg={isDark ? 'rgba(7,155,125,0.16)' : SETTINGS_TOKENS.semantic.successLight}
-                                        label="Contact School Support"
-                                        sublabel="Start a conversation on WhatsApp."
+                                        label={regionalText("Contact School Support", i18n.language)}
+                                        sublabel={regionalText("Start a conversation on WhatsApp.", i18n.language)}
                                         onPress={() => Linking.openURL('https://api.whatsapp.com/send?phone=917892654731&text=Hi%20there...')}
                                         rightElement={chevron}
                                     />
@@ -844,8 +848,8 @@ export default function AdminSettings() {
                                         icon="code-slash"
                                         iconColor={isDark ? SETTINGS_TOKENS.brand.onDark : SETTINGS_TOKENS.brand.primary}
                                         iconBg={isDark ? 'rgba(113,56,216,0.16)' : SETTINGS_TOKENS.brand.primaryLight}
-                                        label="Technical Development Desk"
-                                        sublabel="Discuss releases and school feature requests."
+                                        label={regionalText("Technical Development Desk", i18n.language)}
+                                        sublabel={regionalText("Discuss releases and school feature requests.", i18n.language)}
                                         isLast
                                         onPress={() => Linking.openURL('https://bhanureddy.nexsyrus.com')}
                                         rightElement={chevron}
@@ -857,7 +861,7 @@ export default function AdminSettings() {
                             {showDanger && (
                                 <Group
                                     appearance="admin"
-                                    title="Danger Zone"
+                                    title={regionalText("Danger Zone", i18n.language)}
                                     subtitle="Account deletion and sensitive actions"
                                     delay={330}
                                     borderColor={SETTINGS_TOKENS.semantic.danger}
@@ -870,8 +874,8 @@ export default function AdminSettings() {
                                         icon="trash-outline"
                                         iconColor={SETTINGS_TOKENS.semantic.danger}
                                         iconBg={isDark ? 'rgba(217,78,98,0.16)' : SETTINGS_TOKENS.semantic.dangerLight}
-                                        label="Delete Account"
-                                        sublabel="Permanently delete administrative credentials and access logs"
+                                        label={regionalText("Delete Account", i18n.language)}
+                                        sublabel={regionalText("Permanently delete administrative credentials and access logs", i18n.language)}
                                         labelColor={SETTINGS_TOKENS.semantic.danger}
                                         isLast
                                         onPress={() =>
@@ -900,7 +904,7 @@ export default function AdminSettings() {
                                         style={styles.logoutBtn}
                                         activeOpacity={0.82}
                                         accessibilityRole="button"
-                                        accessibilityLabel="Sign Out of SchoolIMS"
+                                        accessibilityLabel={`Sign Out of ${APP_LABEL}`}
                                         onPress={() =>
                                             alertCompat('Log Out', 'Are you sure you want to sign out of this administrative session?', [
                                                 { text: 'Cancel', style: 'cancel' },
@@ -921,7 +925,7 @@ export default function AdminSettings() {
                                             <Ionicons name="log-out-outline" size={19} color={SETTINGS_TOKENS.semantic.danger} />
                                         </View>
                                         <View style={styles.logoutCopy}>
-                                            <Text style={styles.logoutText}>Sign Out of SchoolIMS</Text>
+                                            <Text style={styles.logoutText}>Sign Out of {APP_LABEL}</Text>
                                             <Text style={styles.logoutSubtext}>End current active session securely</Text>
                                         </View>
                                         <Feather name="arrow-right" size={18} color={SETTINGS_TOKENS.semantic.danger} />
@@ -937,7 +941,7 @@ export default function AdminSettings() {
                                 <View style={styles.footerLine}>
                                     <View style={styles.footerDot} />
                                     <Text style={styles.footerText}>
-                                        NexSyrus SchoolIMS Enterprise · v{Constants.expoConfig?.version || '1.0.0'}
+                                        {IS_REGIONAL ? APP_LABEL : 'NexSyrus SchoolIMS Enterprise'} · v{Constants.expoConfig?.version || '1.0.0'}
                                     </Text>
                                     <View style={styles.footerDot} />
                                 </View>

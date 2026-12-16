@@ -26,7 +26,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../hooks/useTheme';
-import { SCHOOL_NAME } from '../constants/school';
+import { useSchoolBrand } from '../hooks/useSchoolBrand';
 import * as Haptics from '../utils/haptics';
 import { accountsPalette } from '../styles/clayTokens';
 import { schoolColorWithAlpha } from '../constants/schoolConfig';
@@ -474,6 +474,7 @@ export default function DashboardMenuOverlay({
   onItemPress,
 }: DashboardMenuOverlayProps) {
   const { theme, isDark } = useTheme();
+  const { name: schoolName } = useSchoolBrand();
   const pathname = usePathname();
   const { width: windowWidth } = useWindowDimensions();
   const activeRoute = propActiveRoute || pathname;
@@ -587,7 +588,7 @@ export default function DashboardMenuOverlay({
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.appName} numberOfLines={1}>
-                    {SCHOOL_NAME || 'SchoolIMS'}
+                    {schoolName}
                   </Text>
                   <View style={styles.brandSubRow}>
                     <View style={styles.brandLiveDot} />

@@ -1,5 +1,4 @@
 /* eslint-disable import/first -- jest.mock() calls are written above the imports they replace. */
-jest.mock('../constants/school', () => ({ SCHOOL_ID: 12 }));
 
 jest.mock('./biometricService', () => ({
   disableFingerprintForAccount: jest.fn(async () => true),
@@ -41,7 +40,7 @@ function account(userId: string, roleCode: string): VaultAccount {
     photoUrl: null,
     admissionNo: null,
     supabaseSession: { refresh_token: `refresh-${userId}` } as any,
-    validatedUser: { userId, role: { code: roleCode } } as any,
+    validatedUser: { userId, schoolId: SCHOOL, role: { code: roleCode } } as any,
   };
 }
 

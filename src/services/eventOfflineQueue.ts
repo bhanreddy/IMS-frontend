@@ -1,3 +1,4 @@
+import { offlineKey } from './offlineScope';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { eventService } from './eventService';
@@ -18,12 +19,17 @@ export interface QueuedEventAction {
   payload: any;
   timestamp: number;
   retryCount: number;
+  ownerKey?: string;
 }
 
 class EventOfflineQueue {
   private queue: QueuedEventAction[] = [];
   private isProcessing = false;
   private isListeningNetInfo = false;
+
+  private isMine(item: QueuedEventAction) {
+    return (item.ownerKey ?? '') === offlineKey('');
+  }
 
   constructor() {
     this.init();
@@ -71,6 +77,7 @@ class EventOfflineQueue {
       payload,
       timestamp: Date.now(),
       retryCount: 0,
+      ownerKey: offlineKey(''),
     };
 
     this.queue.push(item);
@@ -89,35 +96,39 @@ class EventOfflineQueue {
    * Drain the queue sequentially
    */
   async drainQueue(): Promise<{ processed: number; remaining: number }> {
-    if (this.isProcessing || this.queue.length === 0) {
-      return { processed: 0, remaining: this.queue.length };
+    const owner = offlineKey('');
+    if (this.isProcessing || this.getPendingCount() === 0) {
+      return { processed: 0, remaining: this.getPendingCount() };
     }
 
     this.isProcessing = true;
     let processed = 0;
 
     try {
-      while (this.queue.length > 0) {
-        const item = this.queue[0];
+      while (owner === offlineKey('')) {
+        const index = this.queue.findIndex(item => this.isMine(item));
+        if (index === -1) break;
+        const item = this.queue[index];
 
         try {
           await this.executeAction(item);
           // Success: remove from queue
-          this.queue.shift();
+          this.queue.splice(index, 1);
           processed++;
           await this.persistQueue();
         } catch (err: any) {
+          if (owner !== offlineKey('')) break;
           console.warn(`[EventOfflineQueue] Failed processing action ${item.type}:`, err?.message || err);
           item.retryCount += 1;
 
           // If terminal 4xx client error (other than 408/429), discard to prevent queue poison
           const status = err?.statusCode || err?.status;
           if (status && status >= 400 && status < 500 && status !== 408 && status !== 429) {
-            this.queue.shift();
+            this.queue.splice(index, 1);
             await this.persistQueue();
           } else if (item.retryCount >= 5) {
             // Drop after 5 retries
-            this.queue.shift();
+            this.queue.splice(index, 1);
             await this.persistQueue();
           } else {
             // Transient failure or offline again; stop processing
@@ -130,7 +141,7 @@ class EventOfflineQueue {
       this.isProcessing = false;
     }
 
-    return { processed, remaining: this.queue.length };
+    return { processed, remaining: this.getPendingCount() };
   }
 
   private async executeAction(item: QueuedEventAction): Promise<any> {
@@ -174,15 +185,15 @@ class EventOfflineQueue {
   }
 
   getPendingCount(): number {
-    return this.queue.length;
+    return this.getPendingItems().length;
   }
 
   getPendingItems(): QueuedEventAction[] {
-    return [...this.queue];
+    return this.queue.filter(item => this.isMine(item));
   }
 
   async clearQueue(): Promise<void> {
-    this.queue = [];
+    this.queue = this.queue.filter(item => !this.isMine(item));
     await this.persistQueue();
   }
 }

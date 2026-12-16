@@ -17,8 +17,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { usePathname, useRouter } from "expo-router";
 import { useReducedMotion } from "react-native-reanimated";
-import { SCHOOL_NAME } from "../constants/school";
-import { SCHOOL_CONFIG } from "../constants/schoolConfig";
+import { useSchoolBrand } from "../hooks/useSchoolBrand";
 import {
   buildSidebarSections,
   COMPACT_SIDEBAR_GROUPS,
@@ -69,6 +68,7 @@ export default function DashboardWebSidebar({
   onClose?: () => void;
   widthOverride?: number;
 }) {
+  const { name: schoolName, logo, onLogoError } = useSchoolBrand();
   const pathname = usePathname();
   const router = useRouter();
   const { isDark, toggleTheme } = useTheme();
@@ -363,7 +363,7 @@ export default function DashboardWebSidebar({
         <View style={s.logoRim}>
           <View style={s.logo}>
             <Image
-              source={SCHOOL_CONFIG.logo}
+              source={logo} onError={onLogoError}
               style={{ width: 29, height: 29, resizeMode: "contain" }}
             />
           </View>
@@ -372,7 +372,7 @@ export default function DashboardWebSidebar({
           <>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text numberOfLines={2} style={s.schoolName}>
-                {SCHOOL_NAME}
+                {schoolName}
               </Text>
               <Text style={s.brandCaption}>SCHOOL WORKSPACE</Text>
             </View>

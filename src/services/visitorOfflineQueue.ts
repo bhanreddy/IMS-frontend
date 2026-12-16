@@ -1,3 +1,4 @@
+import { offlineKey } from './offlineScope';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { api } from './apiClient';
@@ -44,6 +45,7 @@ export const visitorOfflineQueue = {
    * Enqueues a gate action for later synchronization
    */
   async enqueueEvent(eventType: 'CHECK_IN' | 'CHECK_OUT' | 'WALK_IN', payload: any): Promise<OfflineGateEvent> {
+    const key = offlineKey(QUEUE_KEY);
     const event: OfflineGateEvent = {
       clientEventId: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       eventType,
@@ -54,7 +56,7 @@ export const visitorOfflineQueue = {
     try {
       const existing = await this.getQueuedEvents();
       existing.push(event);
-      await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(existing));
+      await AsyncStorage.setItem(key, JSON.stringify(existing));
       this.notifyListeners();
     } catch (e) {
       console.error('[OfflineQueue] Failed to enqueue event:', e);
@@ -68,7 +70,7 @@ export const visitorOfflineQueue = {
    */
   async getQueuedEvents(): Promise<OfflineGateEvent[]> {
     try {
-      const raw = await AsyncStorage.getItem(QUEUE_KEY);
+      const raw = await AsyncStorage.getItem(offlineKey(QUEUE_KEY));
       return raw ? JSON.parse(raw) : [];
     } catch {
       return [];
@@ -79,7 +81,7 @@ export const visitorOfflineQueue = {
    * Clears the event queue
    */
   async clearQueue(): Promise<void> {
-    await AsyncStorage.removeItem(QUEUE_KEY);
+    await AsyncStorage.removeItem(offlineKey(QUEUE_KEY));
   },
 
   /**
@@ -87,7 +89,7 @@ export const visitorOfflineQueue = {
    */
   async cacheApprovedPasses(passes: any[]): Promise<void> {
     try {
-      await AsyncStorage.setItem(CACHE_PASSES_KEY, JSON.stringify(passes));
+      await AsyncStorage.setItem(offlineKey(CACHE_PASSES_KEY), JSON.stringify(passes));
     } catch (e) {
       console.error('[OfflineQueue] Failed to cache passes:', e);
     }
@@ -98,7 +100,7 @@ export const visitorOfflineQueue = {
    */
   async getCachedPasses(): Promise<any[]> {
     try {
-      const raw = await AsyncStorage.getItem(CACHE_PASSES_KEY);
+      const raw = await AsyncStorage.getItem(offlineKey(CACHE_PASSES_KEY));
       return raw ? JSON.parse(raw) : [];
     } catch {
       return [];
@@ -110,6 +112,7 @@ export const visitorOfflineQueue = {
    */
   async syncQueue(): Promise<{ synced: number; remaining: number }> {
     const net = await NetInfo.fetch();
+    const key = offlineKey(QUEUE_KEY);
     if (!net.isConnected) {
       return { synced: 0, remaining: (await this.getQueuedEvents()).length };
     }
@@ -121,6 +124,7 @@ export const visitorOfflineQueue = {
     const remaining: OfflineGateEvent[] = [];
 
     for (const evt of queue) {
+      if (key !== offlineKey(QUEUE_KEY)) { remaining.push(evt); continue; }
       try {
         await api.post('/visitor-management/offline/sync', {
           clientEventId: evt.clientEventId,
@@ -138,7 +142,7 @@ export const visitorOfflineQueue = {
       }
     }
 
-    await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(remaining));
+    await AsyncStorage.setItem(key, JSON.stringify(remaining));
     return { synced: syncedCount, remaining: remaining.length };
   },
 };

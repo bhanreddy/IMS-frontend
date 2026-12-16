@@ -119,8 +119,12 @@ export function useNotificationObserver() {
     if (Platform.OS === 'web') return;
 
     let isMounted = true;
-    const app = getApp();
-    const msg = getMessaging(app);
+    let msg: ReturnType<typeof getMessaging>;
+    try {
+      msg = getMessaging(getApp());
+    } catch {
+      return; // Native push needs a Firebase registration for this app ID.
+    }
 
     // CASE 1 — App KILLED, user tapped FCM notification
     getInitialNotification(msg).then((remoteMessage) => {

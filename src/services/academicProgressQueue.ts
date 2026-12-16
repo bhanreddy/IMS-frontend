@@ -1,3 +1,4 @@
+import { offlineKey } from './offlineScope';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { AcademicPlannerService } from './academicPlannerService';
@@ -17,21 +18,23 @@ export interface AcademicProgressQueueItem {
 
 export const academicProgressQueue = {
   async enqueue(item: Omit<AcademicProgressQueueItem, 'clientTimestamp' | 'deviceId' | 'syncStatus'>) {
+    const key = offlineKey(QUEUE_KEY);
     const queued: AcademicProgressQueueItem = {
       ...item,
       clientTimestamp: new Date().toISOString(),
       deviceId: await getOrCreateDeviceId(),
       syncStatus: 'PENDING',
     };
+    if (key !== offlineKey(QUEUE_KEY)) throw new Error('Account changed while saving progress');
     const existing = await this.list();
     existing.push(queued);
-    await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(existing));
+    await AsyncStorage.setItem(key, JSON.stringify(existing));
     return queued;
   },
 
   async list(): Promise<AcademicProgressQueueItem[]> {
     try {
-      const raw = await AsyncStorage.getItem(QUEUE_KEY);
+      const raw = await AsyncStorage.getItem(offlineKey(QUEUE_KEY));
       return raw ? JSON.parse(raw) : [];
     } catch {
       return [];
@@ -40,11 +43,13 @@ export const academicProgressQueue = {
 
   async flush() {
     const net = await NetInfo.fetch();
+    const key = offlineKey(QUEUE_KEY);
     if (!net.isConnected) return;
     const items = await this.list();
     if (!items.length) return;
     const remaining: AcademicProgressQueueItem[] = [];
     for (const item of items) {
+      if (key !== offlineKey(QUEUE_KEY)) { remaining.push(item); continue; }
       try {
         await AcademicPlannerService.recordProgress(item.planId, {
           plan_item_id: item.planItemId,
@@ -57,6 +62,6 @@ export const academicProgressQueue = {
         remaining.push(item);
       }
     }
-    await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(remaining));
+    await AsyncStorage.setItem(key, JSON.stringify(remaining));
   },
 };

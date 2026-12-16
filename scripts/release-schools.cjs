@@ -4,6 +4,7 @@
 
 // No external dependencies. All commands use argument arrays, never a shell.
 const fs = require('node:fs');
+const { regional, include } = require('./regional-release.cjs');
 const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
@@ -123,6 +124,8 @@ function inspectSchool(config, school) {
     const files = fs.statSync(from).isDirectory() ? listFiles(from) : [''];
     for (const file of files) {
       const to = file ? path.posix.join(overlay.to, file) : overlay.to;
+      // The old SSD packages contain frozen copies of the shared tenant runtime.
+      if (to === 'src/constants/school.ts') continue;
       assert(!skip(to), `Excluded or private overlay destination: ${to}`);
       mapped.push({ from: file ? inside(from, file) : from, to });
     }
@@ -132,7 +135,7 @@ function inspectSchool(config, school) {
   const app = json(mapped.find(f => f.to === 'app.json').from).expo;
   const eas = json(mapped.find(f => f.to === 'eas.json').from);
   const profile = profileFor(eas, school.profile);
-  assert(app?.android?.package && app?.extra?.eas?.projectId && app?.owner && app?.slug, `${school.key}: missing Android package, owner, slug or EAS project ID`);
+  assert(app?.android?.package && (regional(school) || app?.extra?.eas?.projectId) && app?.owner && app?.slug, `${school.key}: missing Android package, owner, slug or EAS project ID`);
   assert(profile.distribution === 'store' && profile.android.buildType === 'app-bundle' &&
     (!profile.android.gradleCommand || /bundle.*Release/.test(profile.android.gradleCommand)), `${school.key}: profile must produce a store AAB`);
   assert(eas.cli?.appVersionSource === 'remote' && profile.autoIncrement === true, `${school.key}: require remote versions and autoIncrement=true`);
@@ -141,6 +144,10 @@ function inspectSchool(config, school) {
   const diskEnv = parseEnv(fs.readFileSync(envPath, 'utf8'));
   assert(Object.keys(diskEnv).every(k => k.startsWith('EXPO_PUBLIC_')), `${school.key}: SSD env contains private variables; configure those in EAS instead`);
   const env = { ...diskEnv, ...profile.env };
+  if (regional(school)) {
+    const blockers = regional(school).inspect(school, app, env, folder, mapped, eas, config.sourceDir);
+    return { ...school, folderPath: folder, app, env, mapped, mismatches: [], blockers };
+  }
   assert(/^\d+$/.test(env.EXPO_PUBLIC_SCHOOL_ID || '') && Number(env.EXPO_PUBLIC_SCHOOL_ID) > 0 &&
     env.EXPO_PUBLIC_SCHOOL_CODE && env.EXPO_PUBLIC_SCHOOL_NAME, `${school.key}: invalid school identity in profile/env`);
   const identity = { owner: app.owner, projectId: app.extra.eas.projectId,
@@ -182,10 +189,23 @@ function loadConfig(file, visited = new Set()) {
 function snapshot(config, root, schools) {
   const dest = path.join(root, 'source');
   fs.mkdirSync(dest);
-  for (const file of sourceFiles(config.sourceDir)) copyFile(inside(config.sourceDir, file), inside(dest, file));
+  const regionalOnly = schools.every(s => regional(s));
+  for (const file of sourceFiles(config.sourceDir)) {
+    if (!regionalOnly || include(file)) copyFile(inside(config.sourceDir, file), inside(dest, file));
+  }
   for (const school of schools) {
     const dir = path.join(root, 'overlays', school.key);
-    for (const file of school.mapped) copyFile(file.from, inside(dir, file.to));
+    for (const file of school.mapped) {
+      const target = inside(dir, file.to);
+      copyFile(file.from, target);
+      if (regional(school)) fs.chmodSync(target, 0o644);
+    }
+    if (regional(school) && fs.existsSync(path.join(school.folderPath, 'google-services.json'))) {
+      const target = path.join(dir, 'secrets', 'google-services.json');
+      copyFile(path.join(school.folderPath, 'google-services.json'), target);
+      fs.chmodSync(target, 0o600);
+      regional(school).checkFirebase(target);
+    }
     fs.writeFileSync(path.join(dir, '.env'), Object.entries(school.env).map(([k, v]) => `${k}=${JSON.stringify(String(v))}`).join('\n') + '\n', { mode: 0o600 });
   }
   return dest;
@@ -202,7 +222,7 @@ function snapshotDigest(root) {
 function childEnv(extra = {}, token) {
   const env = { ...process.env };
   // A shell's previous school variables or EXPO_TOKEN must not leak into another school.
-  for (const key of Object.keys(env)) if (key.startsWith('EXPO_PUBLIC_') || key.startsWith('EXPO_TOKEN') || key.startsWith('EAS_')) delete env[key];
+  for (const key of Object.keys(env)) if (key.startsWith('EXPO_PUBLIC_') || key.startsWith('EXPO_TOKEN') || key.startsWith('EAS_') || key.startsWith('MANA_') || key.startsWith('NAMMA_')) delete env[key];
   if (token) env.EXPO_TOKEN = token;
   return { ...env, EXPO_NO_TELEMETRY: '1', NO_COLOR: '1', ...extra };
 }
@@ -236,17 +256,32 @@ function prepare(config, root, school) {
   const work = path.join(root, 'work', school.key);
   assert(!fs.existsSync(work), `Workspace already exists: ${work}. Use --resume.`);
   fs.mkdirSync(path.dirname(work), { recursive: true });
-  command('git', ['clone', '--single-branch', ...(school.branch ? ['--branch', school.branch] : []), school.repo, work]);
+  if (regional(school)) {
+    regional(school).verifyPrivate(school);
+    const heads = command('git', ['ls-remote', '--heads', school.repo], { capture: true }).stdout.trim();
+    if (!heads) {
+      command('git', ['init', '-b', 'main', work], { capture: true });
+      git(work, ['remote', 'add', 'origin', school.repo]);
+    } else {
+      command('git', ['clone', '--single-branch', '--branch', 'main', school.repo, work]);
+    }
+  } else {
+    command('git', ['clone', '--single-branch', ...(school.branch ? ['--branch', school.branch] : []), school.repo, work]);
+  }
   const branch = git(work, ['branch', '--show-current']).stdout.trim();
-  assert(branch, `${school.key}: remote has no default branch; create it or configure branch`);
+  assert(branch, 'No default branch found');
   for (const entry of fs.readdirSync(work)) if (entry !== '.git') fs.rmSync(path.join(work, entry), { recursive: true, force: true });
-  copyTree(path.join(root, 'source'), work);
+  const source = path.join(root, 'source');
+  if (regional(school)) {
+    for (const file of listFiles(source)) if (include(file)) copyFile(inside(source, file), inside(work, file));
+  } else copyTree(source, work);
   copyTree(path.join(root, 'overlays', school.key), work);
-  // .env is private to the workspace. Persist its public values in the selected
+  // Each regional app uses the EAS production environment and keeps even public API values out of Git.
+  // Other schools persist public values in the selected
   // EAS profile too, so remote compilation sees the same values as prebuild.
   const easFile = path.join(work, 'eas.json');
   const eas = json(easFile);
-  eas.build[school.profile].env = { ...eas.build[school.profile].env,
+  if (!regional(school)) eas.build[school.profile].env = { ...eas.build[school.profile].env,
     ...parseEnv(fs.readFileSync(path.join(work, '.env'), 'utf8')) };
   fs.writeFileSync(easFile, `${JSON.stringify(eas, null, 2)}\n`);
   if (config.preserveSourceVersion) {
@@ -254,6 +289,7 @@ function prepare(config, root, school) {
     app.expo.version = json(path.join(root, 'source', 'app.json')).expo.version;
     fs.writeFileSync(path.join(work, 'app.json'), `${JSON.stringify(app, null, 2)}\n`);
   }
+  if (regional(school)) regional(school).finalize(work);
   // Ensure no environment files enter Git or the EAS upload, even with a custom .easignore.
   for (const name of ['.gitignore', '.easignore']) {
     const p = path.join(work, name);
@@ -263,6 +299,7 @@ function prepare(config, root, school) {
   git(work, ['add', '-A']);
   const staged = git(work, ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z']).stdout.split('\0').filter(Boolean);
   assert(!staged.some(skip), 'Private or generated files staged; inspect the release workspace.');
+  if (regional(school)) regional(school).review(work, git(work, ['ls-files', '-z']).stdout.split('\0').filter(Boolean));
   if (git(work, ['diff', '--cached', '--quiet'], { allowFailure: true }).status !== 0) {
     git(work, ['commit', '-m', `Release ${school.key} from SchoolIMS (${path.basename(root)})`], { capture: false });
   }
@@ -284,6 +321,7 @@ function options(argv) {
     const arg = argv[i];
     if (['--config', '--account', '--schools', '--resume', '--retry-school'].includes(arg)) {
       assert(argv[i + 1] && !argv[i + 1].startsWith('--'), `Missing value for ${arg}`);
+      assert(!Object.hasOwn(out, arg.slice(2)), 'Duplicate argument: ' + arg);
       out[arg.slice(2)] = argv[++i];
     } else {
       assert(['--execute', '--dry-run', '--git-only', '--help'].includes(arg), `Unknown argument: ${arg}`);
@@ -321,6 +359,10 @@ async function main(argv = process.argv.slice(2), { requiredMode, entrypoint = '
     assert(!opt['git-only'] || state.mode === 'git-only', 'Cannot change an existing build run to Git-only mode; start a new Git-only run');
     mode = state.mode || 'build';
     config = state.config; schools = state.schools;
+    if (state.completed && state.schools.length === 1 && regional(state.schools[0])) {
+      console.log('Regional run already complete. See state.json for the verified commit and build status.');
+      return;
+    }
     assert(state.digest === snapshotDigest(root), 'Release snapshot changed; refuse to resume');
   } else {
     config = loadConfig(path.resolve(opt.config || path.join(__dirname, 'school-release.config.json')));
@@ -329,13 +371,14 @@ async function main(argv = process.argv.slice(2), { requiredMode, entrypoint = '
     opt.account ||= config.account;
     if (opt.account) assert(Object.hasOwn(config.accounts, opt.account), `Unknown account group: ${opt.account}`);
     const selected = opt.schools?.split(',');
+    assert(!selected?.includes('namma') || selected.length === 1, 'Use the dedicated Namma release separately');
     if (selected) for (const key of selected) {
       const school = config.schools.find(s => s.key === key);
       assert(school, `Unknown school: ${key}`);
       assert(!opt.account || school.account === opt.account, `${key} is assigned to ${school.account}, outside selected account ${opt.account}`);
     }
     schools = config.schools.filter(s => s.enabled !== false && (!opt.account || s.account === opt.account) &&
-      (!selected || selected.includes(s.key))).map(s => inspectSchool(config, s));
+      (selected ? selected.includes(s.key) : !s.explicitOnly)).map(s => inspectSchool(config, s));
     assert(schools.length, `No enabled schools selected${opt.account ? ` for account ${opt.account}` : ''}`);
     if (config.groupByAccount) schools.sort((a, b) => a.account.localeCompare(b.account));
     sourceFiles(config.sourceDir); // Validate source Git checkout before any mutation.
@@ -348,6 +391,10 @@ async function main(argv = process.argv.slice(2), { requiredMode, entrypoint = '
   for (const s of schools) {
     console.log(`${s.key}: ${s.repo}\n  owner=${s.app.owner}; login=${config.accounts[s.account]?.username}; profile=${s.profile}; package=${s.app.android.package}`);
     if (s.mismatches.length) console.log(`  SSD .env differs from EAS profile: ${s.mismatches.join(', ')}. Profile values win.`);
+  }
+  if (!gitOnly) {
+    const blockers = schools.flatMap(s => s.blockers || []);
+    assert(!blockers.length, 'Production release blocked: ' + blockers.join(' | '));
   }
   if (!opt.execute) { console.log('\nDry run complete. No login changes, GitHub pushes, prebuilds or EAS builds performed.'); return; }
   const easBin = path.join(config.sourceDir, 'node_modules', '.bin', 'eas');
@@ -398,6 +445,14 @@ async function main(argv = process.argv.slice(2), { requiredMode, entrypoint = '
       }
       const work = progress.work;
       assert(git(work, ['rev-parse', 'HEAD']).stdout.trim() === progress.commit, 'Release commit changed; refusing to continue');
+      if (regional(school)) {
+        assert(progress.branch === 'main' && git(work, ['remote', 'get-url', '--push', 'origin']).stdout.trim() === school.repo, `${school.app.name} remote changed`);
+        if (!gitOnly) {
+          const file = path.join(root, 'overlays', school.key, 'secrets', 'google-services.json');
+          regional(school).checkFirebase(file);
+          authEnv[regional(school).fileVariable] = file;
+        }
+      }
       if (progress.phase === 'prepared') {
         if (!gitOnly) {
           command('npm', ['ci', '--no-audit', '--no-fund'], { cwd: work, env: authEnv });
@@ -405,11 +460,30 @@ async function main(argv = process.argv.slice(2), { requiredMode, entrypoint = '
           // Metro can bundle missing named exports that crash only at startup.
           command(process.execPath, [path.join(work, 'scripts/check-release-types.cjs')], { cwd: work, env: authEnv });
           // Check access to the existing project before pushing or consuming build credits.
-          command(easBin, ['project:info'], { cwd: work, env: authEnv });
+          if (regional(school)) {
+            const info = command(easBin, ['project:info'], { cwd: work, env: authEnv, capture: true });
+            regional(school).verifyProject(info.stdout, school.app.extra.eas.projectId);
+            const variables = command(easBin, ['env:list', 'production', '--scope', 'project'], { cwd: work, env: authEnv, capture: true });
+            for (const key of [...regional(school).publicKeys, regional(school).fileVariable]) {
+              assert(variables.stdout.includes(key), `Missing ${school.app.name} EAS production variable: ` + key);
+            }
+          } else command(easBin, ['project:info'], { cwd: work, env: authEnv });
         }
         assert(git(work, ['status', '--porcelain', '--untracked-files=all']).stdout.trim() === '',
           'Prepared release workspace has uncommitted changes; review and commit them before pushing');
+        if (regional(school)) {
+          const expectedTree = process.env[school.key.toUpperCase() + '_EXPECTED_TREE'];
+          if (expectedTree) {
+            assert(git(work, ['rev-parse', 'HEAD^{tree}']).stdout.trim() === expectedTree,
+              `${school.app.name} release changed after verification. Recheck the source and SSD before publishing.`);
+          }
+          regional(school).verifyPrivate(school);
+        }
         command('git', ['-C', work, 'push', 'origin', `HEAD:refs/heads/${progress.branch}`]);
+        if (regional(school)) {
+          const remote = git(work, ['ls-remote', 'origin', 'refs/heads/main']).stdout.split(/\s+/)[0];
+          assert(remote === progress.commit, `Could not verify ${school.app.name} main after push`);
+        }
         progress.phase = 'pushed'; persist();
       }
       if (gitOnly) {
@@ -439,10 +513,20 @@ async function main(argv = process.argv.slice(2), { requiredMode, entrypoint = '
         for (const build of progress.builds) console.log(`Submitted: ${build.url}`);
       }
     }
+    if (schools.length === 1 && regional(schools[0])) {
+      // Keep a small receipt, never another long-lived frontend checkout.
+      const key = schools[0].key;
+      const expected = path.join(root, 'work', key);
+      assert(state.progress[key].work === expected && path.dirname(root) === config.outputRoot &&
+        fs.existsSync(path.join(expected, '.git')), 'Unexpected regional run directory');
+      state.completed = true;
+      persist();
+      for (const dir of ['work/' + key, 'source', 'overlays/' + key]) fs.rmSync(path.join(root, dir), { recursive: true, force: true });
+    }
     console.log(gitOnly
       ? `\nAll selected schools pushed. No Expo commands or EAS builds ran. Progress: ${path.join(root, 'state.json')}`
       : `\nAll selected schools submitted. Build links and progress: ${path.join(root, 'state.json')}`);
   } finally { fs.rmSync(lock, { force: true }); }
 }
-module.exports = { parseEnv, profileFor, inspectSchool, loadConfig, options, childEnv, parseBuilds, sourceFiles, prepare, snapshot, snapshotDigest, main };
+module.exports = { authenticate, parseEnv, profileFor, inspectSchool, loadConfig, options, childEnv, parseBuilds, sourceFiles, prepare, snapshot, snapshotDigest, main };
 if (require.main === module) main().catch(error => { console.error(`\nStopped: ${error.message}`); process.exitCode = 1; });

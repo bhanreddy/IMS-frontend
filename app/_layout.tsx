@@ -1,5 +1,6 @@
+import { IS_REGIONAL } from '@/src/config/appVariant';
 import { useSchoolRouteFeatureGuard } from '../src/hooks/useFeatures';
-import { Stack } from 'expo-router';
+import { Stack, useSegments } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { CustomAlertProvider, ensurePortalRoot } from '../src/components/CustomAlert';
 import { validateBuildConfig } from '../src/constants/school';
@@ -197,6 +198,8 @@ function ThemeSyncWrapper({ playUpdate }: { playUpdate: PlayStoreUpdateControlle
     }
   };
 
+  const entryRoute = useSegments()[0] as string | undefined;
+  const showRibbon = !IS_REGIONAL || (entryRoute !== 'welcome' && entryRoute !== 'login');
   const isWeb = Platform.OS === 'web';
   const isMobileWeb = isWeb && width < WEB_DESKTOP_RIBBON_MIN_WIDTH;
   const usesMobileRibbon = !isWeb || isMobileWeb;
@@ -216,11 +219,11 @@ function ThemeSyncWrapper({ playUpdate }: { playUpdate: PlayStoreUpdateControlle
       >
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <View style={styles.appFrame}>
-          {isWeb && !isMobileWeb ? <SchoolRibbon /> : null}
+          {showRibbon && isWeb && !isMobileWeb ? <SchoolRibbon /> : null}
           <View
             style={[
               styles.stackShell,
-              usesMobileRibbon && { paddingTop: stackTopInset },
+              showRibbon && usesMobileRibbon && { paddingTop: stackTopInset },
               { backgroundColor: theme.colors.background },
             ]}
           >
@@ -249,7 +252,7 @@ function ThemeSyncWrapper({ playUpdate }: { playUpdate: PlayStoreUpdateControlle
               </Stack>
             </AuthGate>
           </View>
-          {usesMobileRibbon ? <SchoolRibbon /> : null}
+          {showRibbon && usesMobileRibbon ? <SchoolRibbon /> : null}
         </View>
         {/* Auth guard and hooks run AFTER the Stack navigator has mounted */}
         <NavigationReady />

@@ -1,3 +1,4 @@
+import { useSchoolBrand } from '@/src/hooks/useSchoolBrand';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
@@ -17,6 +18,7 @@ import { useTheme } from '@/src/hooks/useTheme';
 import { eventService, type EventReportData } from '@/src/services/eventService';
 
 export default function EventReportScreen() {
+  const { name: schoolName } = useSchoolBrand();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { isDark } = useTheme();
@@ -122,7 +124,7 @@ export default function EventReportScreen() {
                 <Ionicons name="school" size={24} color="#FFF" />
               </View>
               <View>
-                <Text style={styles.docSchoolName}>NEXSYRUS SCHOOLIMS</Text>
+                <Text style={styles.docSchoolName}>{schoolName}</Text>
                 <Text style={[styles.docSubtitle, { color: subCol }]}>
                   Paperless Event Operations & Audit System
                 </Text>

@@ -186,6 +186,132 @@
         "androidPackage": "com.schoolims.default2",
         "schoolId": "1"
       }
+    },
+    {
+      "key": "mana",
+      "folder": "Mana School File",
+      "repo": "https://github.com/bhanreddy/Mana-School-app-nexsyrus.git",
+      "account": "bhan_reddy",
+      "profile": "production",
+      "branch": "main",
+      "explicitOnly": true,
+      "expected": {
+        "owner": "bhan_reddy",
+        "slug": "mana-school",
+        "androidPackage": "com.nexsyrus.manaschool",
+        "projectId": null
+      },
+      "overlays": [
+        {
+          "to": "app.json",
+          "from": "app.json"
+        },
+        {
+          "to": "app.config.js",
+          "from": "app.config.js"
+        },
+        {
+          "to": "eas.json",
+          "from": "eas.json"
+        },
+        {
+          "to": "wrangler.jsonc",
+          "from": "wrangler.jsonc"
+        },
+        {
+          "to": "src/config/brand.json",
+          "from": "constants/brand.json"
+        },
+        {
+          "to": "assets/images/mana-school-telugu-logo.png",
+          "from": "assets/images/mana-school-telugu-logo.png"
+        },
+        {
+          "to": "assets/images/mana-school-adaptive.png",
+          "from": "assets/images/mana-school-adaptive.png"
+        },
+        {
+          "to": "assets/images/mana-school-notification.png",
+          "from": "assets/images/mana-school-notification.png"
+        },
+        {
+          "to": "assets/images/mana-school.png",
+          "from": "assets/images/mana-school.png"
+        },
+        {
+          "to": "assets/images/mana-school.svg",
+          "from": "assets/images/mana-school.svg"
+        }
+      ]
+    },
+    {
+      "key": "namma",
+      "folder": "Namma School File",
+      "repo": "https://github.com/bhanreddy/Namma-School-Nexsyrus.git",
+      "account": "bhan_reddy",
+      "profile": "production",
+      "branch": "main",
+      "explicitOnly": true,
+      "expected": {
+        "owner": "bhan_reddy",
+        "slug": "namma-school",
+        "androidPackage": "com.nexsyrus.nammaschool",
+        "projectId": null
+      },
+      "overlays": [
+        {
+          "to": "app.json",
+          "from": "app.json"
+        },
+        {
+          "to": "app.config.js",
+          "from": "app.config.js"
+        },
+        {
+          "to": "eas.json",
+          "from": "eas.json"
+        },
+        {
+          "to": "wrangler.jsonc",
+          "from": "wrangler.jsonc"
+        },
+        {
+          "to": "src/config/brand.json",
+          "from": "constants/brand.json"
+        },
+        {
+          "to": "assets/images/namma-school-kannada-logo.png",
+          "from": "assets/images/namma-school-kannada-logo.png"
+        },
+        {
+          "to": "assets/images/namma-school-adaptive.png",
+          "from": "assets/images/namma-school-adaptive.png"
+        },
+        {
+          "to": "assets/images/namma-school-notification.png",
+          "from": "assets/images/namma-school-notification.png"
+        },
+        {
+          "to": "assets/images/namma-school.png",
+          "from": "assets/images/namma-school.png"
+        },
+        {
+          "to": "assets/images/namma-school.svg",
+          "from": "assets/images/namma-school.svg"
+        },
+        {
+          "from": "Locale",
+          "to": "src/Locale"
+        },
+        {
+          "from": "assets/sounds",
+          "to": "assets/sounds"
+        },
+        {
+          "from": "assets/images/OFL.txt",
+          "to": "assets/images/OFL.txt"
+        }
+      ]
     }
   ]
 }

@@ -13,7 +13,7 @@ import Animated, {
     Easing,
 } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
-import { SCHOOL_CONFIG } from '../constants/schoolConfig';
+import { useSchoolBrand } from '../hooks/useSchoolBrand';
 import { useTheme } from '../hooks/useTheme';
 import { useQuickAccountSwitch } from '../hooks/useQuickAccountSwitch';
 import QuickAccountPickerSheet from './QuickAccountPickerSheet';
@@ -41,6 +41,7 @@ const HeaderCard: React.FC<HeaderCardProps> = ({
     onAccountSwitched,
 }) => {
     const { t } = useTranslation();
+    const { name: schoolName, logo, onLogoError } = useSchoolBrand();
     const { theme } = useTheme();
     const pulse = useSharedValue(1);
     const cardScale = useSharedValue(1);
@@ -392,10 +393,10 @@ const HeaderCard: React.FC<HeaderCardProps> = ({
                     >
                         <View style={[styles.schoolBadge, { marginTop: theme.spacing.sm }]}>
                             <View style={styles.logoContainer}>
-                                <Image source={SCHOOL_CONFIG.logo} style={styles.schoolLogo} />
+                                <Image source={logo} onError={onLogoError} style={styles.schoolLogo} />
                             </View>
                             <Text style={styles.schoolName} numberOfLines={1}>
-                                {t('schoolRibbon.brandName', { defaultValue: SCHOOL_CONFIG.name })}
+                                {schoolName}
                             </Text>
                         </View>
 

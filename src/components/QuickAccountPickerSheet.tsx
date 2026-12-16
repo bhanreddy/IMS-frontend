@@ -1,3 +1,4 @@
+import { IS_REGIONAL } from '@/src/config/appVariant';
 import React, { useMemo } from 'react';
 import {
   View,
@@ -125,7 +126,7 @@ function accountMeta(acct: VaultAccount, t: TFunction) {
       ? acct.validatedUser?.staff_code
       : null;
   const subtitle = detail ? `${role} · ${detail}` : role;
-  const schoolName = acct.schoolName || SCHOOL_CONFIG.name;
+  const schoolName = acct.schoolName || (IS_REGIONAL ? 'School' : SCHOOL_CONFIG.name);
   return { classLabel: subtitle, schoolName, line: `${subtitle} · ${schoolName}` };
 }
 

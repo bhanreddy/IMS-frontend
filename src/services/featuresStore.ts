@@ -1,3 +1,4 @@
+import { REGIONAL_KEY } from '../config/appVariant';
 /**
  * featuresStore — per-school STUDENT feature flags.
  *
@@ -11,9 +12,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import { api } from './apiClient';
+import { getSchoolScope, subscribeToSchoolScope } from '../constants/school';
 import { FEATURE_DEFAULTS, FeatureMap } from '../config/featureFlags';
 
-const CACHE_KEY = 'school_features_default_off_v2';
+const CACHE_PREFIX = `${REGIONAL_KEY}-school:school-features:v2:`;
 const TTL_MS = 5 * 60 * 1000; // short TTL; foreground/pull-to-refresh force a refetch
 
 type State = {
@@ -25,13 +27,14 @@ type State = {
   source: 'defaults' | 'cache' | 'network';
 };
 
-let state: State = {
+const initialState = (): State => ({
   features: { ...FEATURE_DEFAULTS },
   loading: false,
   loaded: false,
   fetchedAt: 0,
   source: 'defaults',
-};
+});
+let state = initialState();
 
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
@@ -50,46 +53,59 @@ export const subscribe = (l: () => void) => {
 };
 export const getSnapshot = (): State => state;
 
-// Hydrate last-known-good cache once at module load (before first network call).
-(async () => {
-  try {
-    const raw = await AsyncStorage.getItem(CACHE_KEY);
-    if (raw) {
-      const cached = JSON.parse(raw);
-      if (cached?.features && shouldApplyCache(cached.fetchedAt || 0)) {
-        setState({
-          features: { ...FEATURE_DEFAULTS, ...cached.features },
-          loaded: true,
-          fetchedAt: cached.fetchedAt || 0,
-          source: 'cache',
-        });
-      }
-    }
-  } catch {
-    // ignore — defaults stand
-  }
-})();
-
+let cacheKey: string | null = null;
 let inflight: Promise<void> | null = null;
+let revision = 0;
 
-/** Fetch effective flags. Skips network if fresh (unless force). Auth via apiClient (Supabase session). */
+function syncScope() {
+  const { schoolId, userId } = getSchoolScope();
+  const nextKey = schoolId && userId ? `${CACHE_PREFIX}${schoolId}:${userId}` : null;
+  if (cacheKey === nextKey) return;
+  cacheKey = nextKey;
+  const current = ++revision;
+  inflight = null;
+  state = initialState();
+  emit();
+  if (!nextKey) return;
+
+  void fetchFeatures();
+  void AsyncStorage.getItem(nextKey).then(raw => {
+    if (!raw || revision !== current) return;
+    const cached = JSON.parse(raw);
+    if (cached?.features && shouldApplyCache(cached.fetchedAt || 0)) {
+      setState({
+        features: { ...FEATURE_DEFAULTS, ...cached.features },
+        loaded: true,
+        fetchedAt: cached.fetchedAt || 0,
+        source: 'cache',
+      });
+    }
+  }).catch(() => {});
+}
+subscribeToSchoolScope(syncScope);
+syncScope();
+
+/** Fetch effective flags for the active school and account. */
 export async function fetchFeatures(opts?: { force?: boolean }): Promise<void> {
+  if (!cacheKey) return;
   if (inflight) return inflight;
   if (!opts?.force && state.loaded && Date.now() - state.fetchedAt < TTL_MS) return;
 
+  const key = cacheKey;
+  const current = revision;
   setState({ loading: true });
   inflight = (async () => {
     try {
       const res = await api.get<{ features: FeatureMap }>('/me/features', undefined, { silent: true });
+      if (current !== revision) return;
       const features = { ...FEATURE_DEFAULTS, ...(res?.features || {}) };
       const fetchedAt = Date.now();
       setState({ features, loading: false, loaded: true, fetchedAt, source: 'network' });
-      AsyncStorage.setItem(CACHE_KEY, JSON.stringify({ features, fetchedAt })).catch(() => {});
+      void AsyncStorage.setItem(key, JSON.stringify({ features, fetchedAt })).catch(() => {});
     } catch {
-      // Fail safe: keep last-known-good/defaults. Mark loaded so UI leaves the skeleton.
-      setState({ loading: false, loaded: true });
+      if (current === revision) setState({ loading: false, loaded: true });
     } finally {
-      inflight = null;
+      if (current === revision) inflight = null;
     }
   })();
   return inflight;
@@ -100,9 +116,11 @@ export const refresh = () => fetchFeatures({ force: true });
 
 /** Clear on logout so the next user doesn't inherit these flags. */
 export async function resetFeatures(): Promise<void> {
-  state = { features: { ...FEATURE_DEFAULTS }, loading: false, loaded: false, fetchedAt: 0, source: 'defaults' };
+  revision += 1;
+  inflight = null;
+  state = initialState();
   emit();
-  await AsyncStorage.removeItem(CACHE_KEY).catch(() => {});
+  if (cacheKey) await AsyncStorage.removeItem(cacheKey).catch(() => {});
 }
 
 // Refetch when the app returns to the foreground (near-instant pickup of toggles).

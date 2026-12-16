@@ -1,3 +1,5 @@
+import { APP_LABEL, DEFAULT_LANGUAGE, appLanguage } from '../config/appVariant';
+import { kannada, regionalText } from '../config/regionalText';
 
 import { getApp } from '@react-native-firebase/app';
 import { getMessaging, getToken, onMessage, onTokenRefresh, requestPermission, AuthorizationStatus } from '@react-native-firebase/messaging';
@@ -45,10 +47,10 @@ interface NotificationPresentation {
  */
 function presentationFor(type: string): NotificationPresentation {
   if (type.startsWith('TRANSPORT_') || type.startsWith('BUS_') || type.startsWith('STUDENT_BUS_')) {
-    return { categoryIdentifier: CATEGORY_TRACK, subtitle: 'SchoolIMS · Transport', color: '#0082C8' };
+    return { categoryIdentifier: CATEGORY_TRACK, subtitle: `${APP_LABEL} · Transport`, color: '#0082C8' };
   }
   if (type.startsWith('FEE_') || type === 'ARREARS_REMINDER') {
-    return { categoryIdentifier: CATEGORY_FEES, subtitle: 'SchoolIMS · Fees', color: '#F26522' };
+    return { categoryIdentifier: CATEGORY_FEES, subtitle: `${APP_LABEL} · Fees`, color: '#F26522' };
   }
   if (
     type.startsWith('LEAVE_') ||
@@ -57,27 +59,27 @@ function presentationFor(type: string): NotificationPresentation {
     type === 'COMPLAINT_RESPONSE' ||
     type === 'ACCESS_RESPONSE'
   ) {
-    return { categoryIdentifier: CATEGORY_REVIEW, subtitle: 'SchoolIMS · Action needed', color: '#D97706' };
+    return { categoryIdentifier: CATEGORY_REVIEW, subtitle: `${APP_LABEL} · Action needed`, color: '#D97706' };
   }
   if (type.startsWith('ATTENDANCE_')) {
-    return { categoryIdentifier: CATEGORY_OPEN, subtitle: 'SchoolIMS · Attendance', color: '#3535A8' };
+    return { categoryIdentifier: CATEGORY_OPEN, subtitle: `${APP_LABEL} · Attendance`, color: '#3535A8' };
   }
   if (type === 'RESULT_RELEASED') {
-    return { categoryIdentifier: CATEGORY_OPEN, subtitle: 'SchoolIMS · Results', color: '#7C3AED' };
+    return { categoryIdentifier: CATEGORY_OPEN, subtitle: `${APP_LABEL} · Results`, color: '#7C3AED' };
   }
   if (type === 'DIARY_UPDATED' || type === 'LMS_CONTENT' || type === 'TIMETABLE_UPDATED') {
-    return { categoryIdentifier: CATEGORY_OPEN, subtitle: 'SchoolIMS · Academics', color: '#3535A8' };
+    return { categoryIdentifier: CATEGORY_OPEN, subtitle: `${APP_LABEL} · Academics`, color: '#3535A8' };
   }
   if (type === 'NOTICE_ADMIN_STUDENT') {
-    return { categoryIdentifier: CATEGORY_OPEN, subtitle: 'SchoolIMS · Notice', color: '#0082C8' };
+    return { categoryIdentifier: CATEGORY_OPEN, subtitle: `${APP_LABEL} · Notice`, color: '#0082C8' };
   }
   if (type === 'PAYROLL_SUCCESS') {
-    return { categoryIdentifier: CATEGORY_OPEN, subtitle: 'SchoolIMS · Payroll', color: '#10B981' };
+    return { categoryIdentifier: CATEGORY_OPEN, subtitle: `${APP_LABEL} · Payroll`, color: '#10B981' };
   }
   if (type === 'MESSAGE_RECEIVED') {
-    return { categoryIdentifier: CATEGORY_OPEN, subtitle: 'SchoolIMS · Messages', color: '#3535A8' };
+    return { categoryIdentifier: CATEGORY_OPEN, subtitle: `${APP_LABEL} · Messages`, color: '#3535A8' };
   }
-  return { categoryIdentifier: CATEGORY_OPEN, subtitle: 'SchoolIMS', color: '#3535A8' };
+  return { categoryIdentifier: CATEGORY_OPEN, subtitle: `${APP_LABEL}`, color: '#3535A8' };
 }
 
 export async function requestNotificationPermission() {
@@ -107,14 +109,16 @@ class NotificationManager {
   private seenIds = new Set<string>();
   private channelsReady = false;
   private categoriesReady = false;
-  private cachedLanguage: string = 'en';
+  private cachedLanguage: string = DEFAULT_LANGUAGE;
 
   async loadLanguagePreference(): Promise<void> {
     try {
       const lang = await AsyncStorage.getItem('appLanguage');
-      this.cachedLanguage = lang || 'en';
+      const current = appLanguage(lang);
+      if (current !== this.cachedLanguage) this.categoriesReady = false;
+      this.cachedLanguage = current;
     } catch {
-      this.cachedLanguage = 'en';
+      this.cachedLanguage = DEFAULT_LANGUAGE;
     }
   }
 
@@ -125,7 +129,7 @@ class NotificationManager {
     const isTelugu = this.cachedLanguage === 'te';
     const action = (english: string, telugu: string) => ([{
       identifier: ACTION_OPEN,
-      buttonTitle: isTelugu ? telugu : english,
+      buttonTitle: isTelugu ? telugu : regionalText(english, this.cachedLanguage),
       options: { opensAppToForeground: true },
     }]);
 
@@ -312,7 +316,7 @@ class NotificationManager {
     await api.post('/notifications/register', {
       fcm_token: token,
       platform: Platform.OS,
-      language_code: languageCode
+      language_code: appLanguage(languageCode) === 'te' ? 'te' : 'en'
     }, { silent: true });
   }
 
@@ -428,7 +432,9 @@ class NotificationManager {
       : 'notification_default_custom';
 
     // 7. Inline translation — synchronous using cachedLanguage
-    if (this.cachedLanguage === 'te' && type) {
+    if (this.cachedLanguage === 'kn' && type) {
+      title = kannada.notifications?.[type] ?? title;
+    } else if (this.cachedLanguage === 'te' && type) {
       const t = translateNotification(type, title, body);
       title = t.title;
       body = t.body;
@@ -528,8 +534,12 @@ class NotificationManager {
     // Ensure we don't accidentally stack listeners if setup is called multiple times
     this.cleanupListeners();
 
-    const app = getApp();
-    const msg = getMessaging(app);
+    let msg: ReturnType<typeof getMessaging>;
+    try {
+      msg = getMessaging(getApp());
+    } catch {
+      return; // Native push needs a Firebase registration for this app ID.
+    }
 
     // 1. Foreground: FCM suppresses data-only messages in foreground.
     //    We use expo-notifications to display them manually.

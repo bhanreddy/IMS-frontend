@@ -2,7 +2,6 @@
 import { Platform } from 'react-native';
 
 jest.mock('../i18n', () => ({ __esModule: true, default: { t: (key: string) => key } }));
-jest.mock('../constants/school', () => ({ SCHOOL_ID: 12 }));
 jest.mock('./accountVault', () => ({ listAccounts: jest.fn() }));
 
 jest.mock('expo-local-authentication', () => ({
@@ -52,7 +51,7 @@ function setPlatform(os: string) {
 
 /** Minimal vault-shaped account: only the role is read by the gate. */
 function vaultAccount(userId: string, roleCode: string) {
-  return { userId, validatedUser: { userId, role: { code: roleCode } } };
+  return { userId, validatedUser: { userId, schoolId: SCHOOL, role: { code: roleCode } } };
 }
 
 beforeEach(() => {

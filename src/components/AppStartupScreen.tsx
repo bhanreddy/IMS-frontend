@@ -1,3 +1,5 @@
+import { MANA_PALETTE } from '../constants/brandPalette';
+import { IS_REGIONAL } from '../config/appVariant';
 import React from 'react';
 import { View } from 'react-native';
 
@@ -5,7 +7,7 @@ import { View } from 'react-native';
  * Native cold starts retain the system splash until the destination is ready.
  */
 export default function AppStartupScreen({
-  backgroundColor = '#FFFFFF',
+  backgroundColor = IS_REGIONAL ? MANA_PALETTE.cream : '#FFFFFF',
   onLayout,
 }: {
   backgroundColor?: string;

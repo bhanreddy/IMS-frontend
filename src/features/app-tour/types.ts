@@ -1,6 +1,6 @@
-export type TourLocale = 'en' | 'te';
+export type TourLocale = 'en' | 'te' | 'kn';
 export type TourPortal = 'student' | 'staff' | 'admin' | 'accounts' | 'driver' | 'gatekeeper' | 'applicant';
-export type Localized<T = string> = Record<TourLocale, T>;
+export type Localized<T = string> = Record<'en' | 'te', T> & { kn?: T };
 export interface TourStep {
   id: string;
   route: string;

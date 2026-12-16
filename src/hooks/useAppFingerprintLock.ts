@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
-import { SCHOOL_ID } from '../constants/school';
 import {
   getFingerprintOptInState,
   isFingerprintPlatformSupported,
@@ -82,20 +81,21 @@ export function useAppFingerprintLock(): AppFingerprintLock {
    *  the signed-out login screen are protected by the switch gate instead. */
   const resolveTargetAccount = useCallback(async (): Promise<{
     userId: string;
+    schoolId: number;
     roleCode: string | null | undefined;
   } | null> => {
-    if (user?.userId) return { userId: user.userId, roleCode: user.role?.code };
+    if (user?.userId) return { userId: user.userId, schoolId: user.schoolId, roleCode: user.role?.code };
     return null;
-  }, [user?.role?.code, user?.userId]);
+  }, [user?.role?.code, user?.userId, user?.schoolId]);
 
   /** Prompt for the account already behind the lock. */
   const runPrompt = useCallback(
-    async (target: { userId: string; roleCode: string | null | undefined }) => {
+    async (target: { userId: string; schoolId: number; roleCode: string | null | undefined }) => {
       promptingRef.current = true;
       setPrompting(true);
       try {
         const result = await verifyFingerprintForAccount(
-          { schoolId: SCHOOL_ID, userId: target.userId, roleCode: target.roleCode },
+          { schoolId: target.schoolId, userId: target.userId, roleCode: target.roleCode },
           getFingerprintPromptCopy()
         );
         if (!mountedRef.current) return;
@@ -152,14 +152,14 @@ export function useAppFingerprintLock(): AppFingerprintLock {
         }
         return;
       }
-      const targetKey = `${target.userId}:${target.roleCode ?? ''}`;
+      const targetKey = `${target.schoolId}:${target.userId}:${target.roleCode ?? ''}`;
       if (!force && lastEvaluatedTargetRef.current === targetKey) return;
 
       // 'unknown' (SecureStore unreadable for an eligible account) locks too:
       // we cannot prove this account is unprotected, so we fail closed and let
       // the user fall back to email and password.
       const state = await withStartupDeadline(getFingerprintOptInState({
-        schoolId: SCHOOL_ID,
+        schoolId: target.schoolId,
         userId: target.userId,
         roleCode: target.roleCode,
       }).catch(() => 'unknown' as const), 5000, 'unknown');

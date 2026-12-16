@@ -1,3 +1,4 @@
+import { appLanguage, LOCAL_LANGUAGE, type AppLanguage } from '@/src/config/appVariant';
 import { AppTourHeaderButton, TourTarget } from '@/src/features/app-tour';
 import React, { useState } from 'react';
 import { View, StyleSheet, Platform, ViewStyle, TextStyle, useWindowDimensions } from 'react-native';
@@ -5,7 +6,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import * as Haptics from '../utils/haptics';
-import { isTelugu as isTeluguCheck } from '../utils/lang';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { interpolateColor, interpolate, useAnimatedStyle, Extrapolation, SharedValue } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -50,7 +50,7 @@ const StudentHeader: React.FC<StudentHeaderProps & { showBackButton?: boolean, t
     const router = useRouter();
     const { isDark } = useTheme();
     const { i18n } = useTranslation();
-    const [isTeluguLang, setIsTeluguLang] = useState(isTeluguCheck(i18n.language));
+    const [isLocalLang, setIsLocalLang] = useState(appLanguage(i18n.language) === LOCAL_LANGUAGE);
     const [menuVisible, setMenuVisible] = useState(false);
     const insets = useSafeAreaInsets();
     const { user, role } = useAuth();
@@ -58,14 +58,14 @@ const StudentHeader: React.FC<StudentHeaderProps & { showBackButton?: boolean, t
     const isCompact = width < 420;
 
     React.useEffect(() => {
-        setIsTeluguLang(isTeluguCheck(i18n.language));
+        setIsLocalLang(appLanguage(i18n.language) === LOCAL_LANGUAGE);
     }, [i18n.language]);
 
-    const setLanguage = async (language: 'en' | 'te') => {
-        const nextIsTelugu = language === 'te';
-        if (nextIsTelugu === isTeluguLang) return;
+    const setLanguage = async (language: AppLanguage) => {
+        const nextIsLocal = language === LOCAL_LANGUAGE;
+        if (nextIsLocal === isLocalLang) return;
 
-        setIsTeluguLang(nextIsTelugu);
+        setIsLocalLang(nextIsLocal);
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         await Promise.all([
             i18n.changeLanguage(language),
@@ -160,7 +160,7 @@ const StudentHeader: React.FC<StudentHeaderProps & { showBackButton?: boolean, t
     const langSwitch = (
         <LanguageToggle
             compact={isCompact || !!scrollY}
-            language={isTeluguLang ? 'te' : 'en'}
+            language={isLocalLang ? LOCAL_LANGUAGE : 'en'}
             onLanguageChange={setLanguage}
             darkBackground={languageOnDarkSurface}
             trackColor={continuous ? schoolColorWithAlpha(GOLD, 0.16) : languageOnDarkSurface ? 'rgba(116,101,184,0.24)' : 'rgba(124,107,184,0.12)'}

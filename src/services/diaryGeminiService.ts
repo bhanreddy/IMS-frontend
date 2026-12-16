@@ -1,3 +1,5 @@
+import { IS_NAMMA } from '../config/appVariant';
+import { kannada, regionalText } from '../config/regionalText';
 import { Linking, Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -7,7 +9,7 @@ import { DiaryGeminiShare } from '../../modules/diary-gemini-share';
 
 export const GEMINI_WEBSITE = 'https://gemini.google.com/app';
 export const GEMINI_PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.google.android.apps.bard';
-export const DIARY_TELUGU_PROMPT = `ఈ డైరీ ఫోటోలో స్పష్టంగా కనిపిస్తున్న పాఠాలు, హోంవర్క్ మరియు ఉపాధ్యాయుల సూచనలను చదివి, తల్లిదండ్రులు తమ పిల్లలకు సహాయం చేయగలిగేలా సులభమైన తెలుగులో వివరించండి.
+export const DIARY_QUESTION_PROMPT = IS_NAMMA && kannada.diary ? kannada.diary : `ఈ డైరీ ఫోటోలో స్పష్టంగా కనిపిస్తున్న పాఠాలు, హోంవర్క్ మరియు ఉపాధ్యాయుల సూచనలను చదివి, తల్లిదండ్రులు తమ పిల్లలకు సహాయం చేయగలిగేలా సులభమైన తెలుగులో వివరించండి.
 
 1. ముందుగా ఫోటోలో ఉన్న విషయాలను విషయాల వారీగా సంక్షిప్తంగా చెప్పండి.
 2. ప్రతి హోంవర్క్‌లో ఏమి చేయాలి, ఎలా చేయాలి అనేది దశలవారీగా వివరించండి. అవసరమైతే చిన్న ఉదాహరణ ఇవ్వండి.
@@ -44,6 +46,6 @@ export async function askGeminiWithDiaryPhoto(uri: string, prompt: string, signa
   }
   if (!(await Sharing.isAvailableAsync())) return 'manual';
   checkCancelled();
-  await Sharing.shareAsync(image.uri, { mimeType: 'image/jpeg', UTI: 'public.jpeg', dialogTitle: 'Choose Gemini, then paste the copied Telugu question' });
+  await Sharing.shareAsync(image.uri, { mimeType: 'image/jpeg', UTI: 'public.jpeg', dialogTitle: regionalText('Choose Gemini, then paste the copied Telugu question') });
   return 'share-menu';
 }

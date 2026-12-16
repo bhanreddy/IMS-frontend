@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { API_URL } from '../constants/school';
+import { IS_REGIONAL } from '../config/appVariant';
+import { API_URL, getSchoolScope, subscribeToSchoolScope } from '../constants/school';
 import { compareVersions } from '../utils/versionUtils';
 
 type VersionCheckResponse = {
@@ -49,10 +50,15 @@ function getCurrentVersion() {
  * first render on it.
  */
 export function useVersionCheck() {
+  const scope = useSyncExternalStore(subscribeToSchoolScope, getSchoolScope, getSchoolScope);
+  const schoolId = IS_REGIONAL ? scope.schoolId : process.env.EXPO_PUBLIC_SCHOOL_ID;
+  const cacheKey = IS_REGIONAL ? `${VERSION_CHECK_CACHE_KEY}:${schoolId}` : VERSION_CHECK_CACHE_KEY;
   const [checking, setChecking] = useState(true);
   const [updateRequired, setUpdateRequired] = useState(false);
 
   useEffect(() => {
+    setUpdateRequired(false);
+    if (!schoolId) { setChecking(false); return; }
     let mounted = true;
     let hasServerVerdict = false;
     let inFlight = false;
@@ -60,7 +66,7 @@ export function useVersionCheck() {
 
     async function applyCachedVerdict() {
       try {
-        const raw = await AsyncStorage.getItem(VERSION_CHECK_CACHE_KEY);
+        const raw = await AsyncStorage.getItem(cacheKey);
         if (!raw) return;
         const cached = JSON.parse(raw) as CachedVersionCheck;
         // Re-evaluate against the current version: an app update may satisfy
@@ -69,13 +75,12 @@ export function useVersionCheck() {
           && compareVersions(getCurrentVersion(), cached.minimumVersion) < 0;
         if (mounted && !hasServerVerdict && stillRequired) setUpdateRequired(true);
       } catch {
-        AsyncStorage.removeItem(VERSION_CHECK_CACHE_KEY).catch(() => {});
+        AsyncStorage.removeItem(cacheKey).catch(() => {});
       }
     }
 
     async function checkVersion() {
       if (inFlight || !mounted) return;
-      const schoolId = process.env.EXPO_PUBLIC_SCHOOL_ID;
       if (!schoolId) {
         if (mounted) {
           setUpdateRequired(false);
@@ -114,7 +119,7 @@ export function useVersionCheck() {
         if (!mounted) return;
         hasServerVerdict = true;
         setUpdateRequired(required);
-        AsyncStorage.setItem(VERSION_CHECK_CACHE_KEY, JSON.stringify({
+        AsyncStorage.setItem(cacheKey, JSON.stringify({
           updateRequired: required,
           minimumVersion,
           checkedAt: Date.now(),
@@ -142,7 +147,7 @@ export function useVersionCheck() {
       controller?.abort();
       subscription.remove();
     };
-  }, []);
+  }, [schoolId, cacheKey]);
 
   return { updateRequired, checking };
 }

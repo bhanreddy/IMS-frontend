@@ -1,5 +1,6 @@
+jest.mock('../config/brand.json', () => ({ mode: 'mana' }));
 /* eslint-disable import/first */
-jest.mock('../constants/school', () => ({ SCHOOL_ID: 12, API_URL: 'https://pilot.invalid/api/v1' }));
+jest.mock('../constants/school', () => ({ ...jest.requireActual('../constants/school'), API_URL: 'https://pilot.invalid/api/v1' }));
 jest.mock('../components/CustomAlert', () => ({ showAlert: jest.fn() }));
 jest.mock('@react-native-community/netinfo', () => ({ fetch: jest.fn(async () => ({ isConnected: true, isInternetReachable: true })) }));
 jest.mock('./supabaseConfig', () => ({ supabase: { auth: { getSession: jest.fn(), refreshSession: jest.fn() } } }));
@@ -10,26 +11,27 @@ jest.mock('./staffBiometricService', () => ({ staffBiometricService: {
 } }));
 
 import { api, downloadFile, registerSessionRecoveryCallback } from './apiClient';
+import { setActiveSchool } from '../constants/school';
 import { supabase } from './supabaseConfig';
 import { getActiveContextId } from './activeContextStore';
 const fetchMock = global.fetch as jest.Mock;
-const options = { headers: { Authorization: 'Bearer target-token' }, omitAuth: true, silent: true };
-beforeEach(() => { jest.clearAllMocks(); });
+const options = { headers: { Authorization: 'Bearer target-token' }, omitAuth: true, silent: true, schoolId: null };
+beforeEach(() => { jest.clearAllMocks(); setActiveSchool({ userId: 'staff-1', schoolId: 12 }); });
 
 it('validates the target directly without waiting for the live auth lock or sending the outgoing portal context', async () => {
   (supabase.auth.getSession as jest.Mock).mockImplementation(() => new Promise(() => {}));
   fetchMock.mockResolvedValue({
     ok: true, status: 200, headers: { get: () => null },
-    json: async () => ({ success: true, school_id: 12, data: { userId: 'target' } }),
+    json: async () => ({ success: true, school_id: 29, data: { userId: 'target', schoolId: 29 } }),
   });
-  await expect(api.post('/auth/validate-school-user', {}, options)).resolves.toEqual({ userId: 'target' });
+  await expect(api.post('/auth/validate-school-user', {}, options)).resolves.toEqual({ userId: 'target', schoolId: 29 });
   const [url, request] = fetchMock.mock.calls[0];
   expect(url).toBe('https://pilot.invalid/api/v1/auth/validate-school-user');
   expect(request.headers.Authorization).toBe('Bearer target-token');
   expect(request.headers['X-Device-Id']).toBe('installation-1');
   expect(request.headers['X-Device-Public-Key']).toBe('device-key');
   expect(request.headers['X-Active-Context']).toBeUndefined();
-  expect(JSON.parse(request.body).school_id).toBe('12');
+  expect(JSON.parse(request.body)).toEqual({});
   expect(getActiveContextId).not.toHaveBeenCalled();
   expect(supabase.auth.getSession).not.toHaveBeenCalled();
 });
@@ -67,6 +69,38 @@ it('holds cold-start dashboard requests behind shared session recovery without b
   for (const [, request] of fetchMock.mock.calls) {
     expect(request.headers.Authorization).toBe('Bearer restored-token');
   }
+});
+
+it('scopes identical profile reads to their accounts and discards a late response after switching schools', async () => {
+  const liveSession = (userId: string) => ({
+    data: { session: { user: { id: userId }, access_token: userId, expires_at: Date.now() / 1000 + 3600 } },
+  });
+  const response = (schoolId: number, name: string) => ({
+    ok: true, status: 200, headers: { get: () => null },
+    json: async () => ({ success: true, school_id: schoolId, data: { name } }),
+  });
+  let finishOld!: (value: unknown) => void;
+  let markStarted!: () => void;
+  const oldStarted = new Promise<void>(resolve => { markStarted = resolve; });
+  (supabase.auth.getSession as jest.Mock).mockResolvedValue(liveSession('staff-1'));
+  fetchMock.mockImplementationOnce(() => new Promise(resolve => {
+    finishOld = resolve;
+    markStarted();
+  }));
+  const oldRequest = api.get('/schools/profile', undefined, { silent: true });
+  await oldStarted;
+
+  setActiveSchool({ schoolId: 29, userId: 'staff-2' });
+  (supabase.auth.getSession as jest.Mock).mockResolvedValue(liveSession('staff-2'));
+  fetchMock.mockResolvedValueOnce(response(29, 'Second School'));
+  await expect(api.get('/schools/profile', undefined, { silent: true })).resolves.toEqual({ name: 'Second School' });
+  const rejected = expect(oldRequest).rejects.toMatchObject({ statusCode: 409 });
+  finishOld(response(12, 'First School'));
+  await rejected;
+  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+    'https://pilot.invalid/api/v1/schools/profile?school_id=12',
+    'https://pilot.invalid/api/v1/schools/profile?school_id=29',
+  ]);
 });
 
 it('does not request a privacy export after leaving the authorised context', async () => {

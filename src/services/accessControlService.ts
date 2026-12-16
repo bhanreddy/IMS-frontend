@@ -49,13 +49,13 @@ export const AccessControlService = {
         return data && data.length > 0;
     },
 
-    requestOutOfHoursAccess: async (userId: string, department: string, note: string): Promise<void> => {
+    requestOutOfHoursAccess: async (userId: string, department: string, note: string, schoolId?: number): Promise<void> => {
         try {
             await api.post('/auth/request-access', {
                 userId,
                 department,
                 note
-            });
+            }, schoolId ? { schoolId, omitAuth: true } : undefined);
         } catch (error) {
             console.error('Error submitting access request via API:', error);
             throw error;

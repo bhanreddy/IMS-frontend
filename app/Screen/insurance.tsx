@@ -1,3 +1,4 @@
+import { IS_REGIONAL, APP_LABEL } from '@/src/config/appVariant';
 import { TourTarget, TourScrollView } from '@/src/features/app-tour';
 import { Ionicons, MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import React from "react";
@@ -39,7 +40,7 @@ export default function InsuranceScreen() {
 
           <View style={styles.cardHeader}>
             <View>
-              <Text style={styles.cardBrand}>NexSyrus SchoolIMS</Text>
+              <Text style={styles.cardBrand}>{IS_REGIONAL ? APP_LABEL : 'NexSyrus SchoolIMS'}</Text>
               <Text style={styles.planTitle}>Student Insurance Policy</Text>
             </View>
             <View style={styles.statusBadge}>

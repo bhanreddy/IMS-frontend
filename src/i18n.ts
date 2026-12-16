@@ -2,6 +2,8 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import en from './Locale/en.json';
 import te from './Locale/te.json';
+import kn from './Locale/kn.json';
+import { appLanguage, APP_LANGUAGES, DEFAULT_LANGUAGE, IS_NAMMA } from './config/appVariant';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -13,13 +15,9 @@ const languageDetector = {
   detect: async (callback: (lang: string) => void) => {
     try {
       const savedLanguage = await AsyncStorage.getItem(MODULE_ID);
-      if (savedLanguage) {
-        return callback(savedLanguage);
-      }
-      return callback('en');
-    } catch (error) {
-
-      callback('en');
+      callback(appLanguage(savedLanguage));
+    } catch {
+      callback(DEFAULT_LANGUAGE);
     }
   },
   init: () => {},
@@ -38,8 +36,10 @@ use(initReactI18next).
 init({
   resources: {
     en: { translation: en },
-    te: { translation: te }
+    ...(IS_NAMMA ? { kn: { translation: kn } } : { te: { translation: te } })
   },
+  supportedLngs: [...APP_LANGUAGES],
+  load: 'languageOnly',
   fallbackLng: 'en',
   interpolation: {
     escapeValue: false

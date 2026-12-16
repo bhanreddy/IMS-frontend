@@ -42,11 +42,11 @@ const tcFields = {
 };
 
 const school = {
-  name: 'Geethanjali High School',
-  address: 'Narayanapet Road, Maddur, Narayanapet District, Telangana – 509411',
-  phone: '9573276939',
-  email: 'geetanjalihighschool.vvm@gmail.com',
-  website: 'www.ghsmaddur.in',
+  name: 'Sample School',
+  address: '100 School Road',
+  phone: '',
+  email: '',
+  website: '',
   affiliation: '',
   recognition: 'Recognised by Govt. of T.S.',
   medium: '',

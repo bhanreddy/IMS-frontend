@@ -1,3 +1,5 @@
+import { APP_LABEL, IS_REGIONAL, LOCAL_LANGUAGE } from '@/src/config/appVariant';
+import { regionalText } from '@/src/config/regionalText';
 import { useSettingsPageStyles, SettingsGrid, SettingsPageHeading, SettingsMotionPreferences } from '../../src/components/SettingsPage';
 import { TourTarget, TourScrollView } from '@/src/features/app-tour';
 import React, { useRef, useState } from 'react';
@@ -107,12 +109,12 @@ export default function StaffSettings({ portal = 'staff' }: { portal?: 'staff' |
         <View style={styles.container} {...(Platform.OS === 'web' ? { dataSet: { settingsPage: 'true' } } : {})}>
             <SettingsMotionPreferences />
             <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-            <TourTarget id="screen.staff-settings.overview"><StaffHeader portal={portal} title="Settings" showBackButton /></TourTarget>
+            <TourTarget id="screen.staff-settings.overview"><StaffHeader portal={portal} title={regionalText("Settings", i18n.language)} showBackButton /></TourTarget>
             {isViewingAsAdmin && <ViewAsBanner name={viewAsName} />}
 
             <TourTarget id="screen.staff-settings.workspace" native><TourScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
 
-                <SettingsPageHeading title="Settings" />
+                <SettingsPageHeading title={regionalText("Settings", i18n.language)} />
 
                 {/* ── Profile ── */}
                 <Animated.View entering={FadeInDown.duration(D.motion.entrance).reduceMotion(ReduceMotion.System)} style={styles.profileCard}>
@@ -162,27 +164,27 @@ export default function StaffSettings({ portal = 'staff' }: { portal?: 'staff' |
 
                 {/* ── Accounts ── */}
                 <SettingsGrid>
-                    <Group appearance="polished" title="Accounts" delay={130} colors={theme.colors}>
+                    <Group appearance="polished" title={regionalText("Accounts", i18n.language)} delay={130} colors={theme.colors}>
                         <SettingRow
                             icon="people-circle" iconColor={D.semantic.info} iconBg={D.semantic.infoLight}
-                            label="Switch account"
-                            sublabel="Parent login, staff login, or another child"
+                            label={regionalText("Switch account", i18n.language)}
+                            sublabel={regionalText("Parent login, staff login, or another child", i18n.language)}
                             isLast={portal !== 'library'}
                             onPress={() => setSwitcherOpen(true)}
                             rightElement={chevron}
                         />
                         {portal === 'library' && <SettingRow
                             icon="grid-outline" iconColor={D.brand.secondary} iconBg={D.brand.secondaryLight}
-                            label="Switch portal" sublabel="Open another profile linked to this login"
+                            label={regionalText("Switch portal", i18n.language)} sublabel={regionalText("Open another profile linked to this login", i18n.language)}
                             isLast onPress={() => setPortalSwitcherOpen(true)} rightElement={chevron}
                         />}
                     </Group>
 
                     {/* ── General ── */}
-                    <Group appearance="polished" title="General" delay={170} colors={theme.colors}>
+                    <Group appearance="polished" title={regionalText("General", i18n.language)} delay={170} colors={theme.colors}>
                         <SettingRow
                             icon="moon" iconColor={D.brand.secondary} iconBg={D.brand.secondaryLight}
-                            label="Dark Mode" sublabel={isDark ? 'Currently on' : 'Currently off'}
+                            label={regionalText("Dark Mode", i18n.language)} sublabel={regionalText(isDark ? 'Currently on' : 'Currently off', i18n.language)}
                             rightElement={
                                 <SettingsToggle trackColor={{ false: theme.colors.border, true: D.brand.primary }}
                                     thumbColor={D.inverse} onValueChange={toggleTheme} value={isDark} />
@@ -190,23 +192,23 @@ export default function StaffSettings({ portal = 'staff' }: { portal?: 'staff' |
                         />
                         <SettingRow
                             icon="language" iconColor={D.semantic.info} iconBg={D.semantic.infoLight}
-                            label="Language (Telugu)"
-                            sublabel="Switch the app between English and Telugu"
+                            label={t('settings.language_telugu', regionalText('Language (Telugu)', i18n.language))}
+                            sublabel={t('settings.language_hint', regionalText('Switch the app between English and Telugu', i18n.language))}
                             rightElement={
                                 <SettingsToggle
                                     trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
                                     thumbColor={D.inverse}
                                     onValueChange={(next) => {
-                                        i18n.changeLanguage(next ? 'te' : 'en').catch(console.error);
+                                        i18n.changeLanguage(next ? LOCAL_LANGUAGE : 'en').catch(console.error);
                                     }}
-                                    value={i18n.language === 'te'}
+                                    value={i18n.language === LOCAL_LANGUAGE}
                                 />
                             }
                         />
                         <SettingRow
                             icon="musical-notes" iconColor={D.brand.secondary} iconBg={D.brand.secondaryLight}
-                            label="Birthday celebration sounds"
-                            sublabel="Play a cheerful greeting sound on birthdays"
+                            label={regionalText("Birthday celebration sounds", i18n.language)}
+                            sublabel={regionalText("Play a cheerful greeting sound on birthdays", i18n.language)}
                             isLast
                             rightElement={
                                 <SettingsToggle
@@ -220,7 +222,7 @@ export default function StaffSettings({ portal = 'staff' }: { portal?: 'staff' |
                     </Group>
 
                     {/* ── Security ── */}
-                    <Group appearance="polished" title="Security" delay={250} colors={theme.colors}>
+                    <Group appearance="polished" title={regionalText("Security", i18n.language)} delay={250} colors={theme.colors}>
                         {/* Fingerprint Login is staff/teacher (and other eligible) roles
                             only. Hidden on web/Tauri and while viewing another staff
                             member; capability errors surface on enable. */}
@@ -250,58 +252,58 @@ export default function StaffSettings({ portal = 'staff' }: { portal?: 'staff' |
                         )}
                         <SettingRow
                             icon="lock-closed" iconColor={D.semantic.info} iconBg={D.semantic.infoLight}
-                            label="Change Password" sublabel="Update your login credentials"
+                            label={regionalText("Change Password", i18n.language)} sublabel={regionalText("Update your login credentials", i18n.language)}
                             isLast onPress={() => router.push('/change-password')}
                             rightElement={chevron}
                         />
                     </Group>
 
                     {/* ── Support ── */}
-                    <Group appearance="polished" title="Support & Info" delay={330} colors={theme.colors}>
+                    <Group appearance="polished" title={regionalText("Support & Info", i18n.language)} delay={330} colors={theme.colors}>
                         <SettingRow
                             icon="help-buoy" iconColor={D.brand.primary} iconBg={D.brand.primaryLight}
-                            label="Help Center" sublabel="Chat with support on WhatsApp"
+                            label={regionalText("Help Center", i18n.language)} sublabel={regionalText("Chat with support on WhatsApp", i18n.language)}
                             onPress={() => Linking.openURL('https://api.whatsapp.com/send?phone=917892654731&text=Hey%2C%20I%20have%20a%20problem%20in%20the%20app')}
                             rightElement={chevron}
                         />
                         <SettingRow
                             icon="shield-checkmark" iconColor={D.semantic.info} iconBg={D.semantic.infoLight}
-                            label="Privacy Policy" sublabel="How we handle your data"
+                            label={regionalText("Privacy Policy", i18n.language)} sublabel={regionalText("How we handle your data", i18n.language)}
                             onPress={() => Linking.openURL('https://schoolims.nexsyrus.com/privacy')}
                             rightElement={chevron}
                         />
                         {!isViewingAsAdmin && portal === 'staff' && <SettingRow
                             icon="document-text-outline" iconColor={D.semantic.info} iconBg={D.semantic.infoLight}
-                            label={isTelugu(i18n.language) ? 'గోప్యత అభ్యర్థనలు' : 'Privacy requests'}
-                            sublabel={isTelugu(i18n.language) ? 'మీ డేటాకు సంబంధించిన అభ్యర్థనను పంపండి' : 'Submit and track requests about your data'}
+                            label={isTelugu(i18n.language) ? 'గోప్యత అభ్యర్థనలు' : regionalText('Privacy requests', i18n.language)}
+                            sublabel={isTelugu(i18n.language) ? 'మీ డేటాకు సంబంధించిన అభ్యర్థనను పంపండి' : regionalText('Submit and track requests about your data', i18n.language)}
                             onPress={() => router.push('/staff/privacy')}
                             rightElement={chevron}
                         />}
                         <SettingRow
                             icon="megaphone-outline" iconColor={D.semantic.warning} iconBg={D.semantic.warningLight}
-                            label="Why do we show Ads" sublabel="Transparency about our ad model"
+                            label={regionalText("Why do we show Ads", i18n.language)} sublabel={regionalText("Transparency about our ad model", i18n.language)}
                             onPress={() => (router as any).push('/why-ads')}
                             rightElement={chevron}
                         />
                         <SettingRow
                             icon="logo-whatsapp" iconColor={D.semantic.success} iconBg={D.semantic.successLight}
-                            label="Contact Us" sublabel="Reach us on WhatsApp"
+                            label={regionalText("Contact Us", i18n.language)} sublabel={regionalText("Reach us on WhatsApp", i18n.language)}
                             onPress={() => Linking.openURL('https://api.whatsapp.com/send?phone=917892654731')}
                             rightElement={chevron}
                         />
                         <SettingRow
                             icon="code-slash" iconColor={D.brand.primary} iconBg={D.brand.primaryLight}
-                            label="Dev Contact" sublabel="bhanureddy.nexsyrus.com"
+                            label={regionalText("Dev Contact", i18n.language)} sublabel="bhanureddy.nexsyrus.com"
                             isLast onPress={() => Linking.openURL('https://bhanureddy.nexsyrus.com')}
                             rightElement={chevron}
                         />
                     </Group>
 
                     {/* ── Danger Zone ── */}
-                    <Group appearance="polished" title="Danger Zone" delay={410} borderColor={D.semantic.dangerBorder} colors={theme.colors}>
+                    <Group appearance="polished" title={regionalText("Danger Zone", i18n.language)} delay={410} borderColor={D.semantic.dangerBorder} colors={theme.colors}>
                         <SettingRow
                             icon="trash-outline" iconColor={D.semantic.danger} iconBg={D.semantic.dangerLight}
-                            label="Delete Account" sublabel="Permanently remove your account"
+                            label={regionalText("Delete Account", i18n.language)} sublabel={regionalText("Permanently remove your account", i18n.language)}
                             labelColor={D.semantic.danger} isLast
                             onPress={() =>
                                 alertCompat('Delete Account', 'This is permanent and cannot be undone. Continue?', [
@@ -328,7 +330,7 @@ export default function StaffSettings({ portal = 'staff' }: { portal?: 'staff' |
                 {/* ── Version footer ── */}
                 <View style={styles.footer}>
                     <View style={styles.footerDot} />
-                    <Text style={styles.footerText}>Nexsyrus SchoolIMS · v{Constants.expoConfig?.version || '1.0.0'}</Text>
+                    <Text style={styles.footerText}>{IS_REGIONAL ? APP_LABEL : 'Nexsyrus SchoolIMS'} · v{Constants.expoConfig?.version || '1.0.0'}</Text>
                     <View style={styles.footerDot} />
                 </View>
 

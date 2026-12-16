@@ -15,7 +15,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import * as Crypto from 'expo-crypto';
 import { api } from './apiClient';
-import { SCHOOL_ID } from '../constants/school';
+import { getSchoolScope } from '../constants/school';
 import type {
   CurriculumEventEnvelope,
   QueuedAnalyticsEvent,
@@ -93,6 +93,10 @@ class CurriculumAnalyticsQueue {
       occurred_at?: string;
     }
   ): Promise<QueuedAnalyticsEvent> {
+    const { schoolId, userId } = getSchoolScope();
+    if (!schoolId || !userId || (partialEvent.school_id != null && partialEvent.school_id !== schoolId)) {
+      throw new Error('Curriculum events require an active school account.');
+    }
     if (!this.isInitialized) {
       await this.loadQueue();
       this.isInitialized = true;
@@ -100,7 +104,6 @@ class CurriculumAnalyticsQueue {
 
     const eventId = partialEvent.event_id || `evt_${generateUUID()}`;
     const occurredAt = partialEvent.occurred_at || new Date().toISOString();
-    const schoolId = partialEvent.school_id || Number(SCHOOL_ID) || 1;
 
     const fullEvent: CurriculumEventEnvelope = {
       ...partialEvent,
@@ -111,6 +114,7 @@ class CurriculumAnalyticsQueue {
 
     const queuedItem: QueuedAnalyticsEvent = {
       queue_id: `q_${generateUUID()}`,
+      owner_id: userId,
       event: fullEvent,
       status: 'PENDING',
       attempt_count: 0,
@@ -149,7 +153,8 @@ class CurriculumAnalyticsQueue {
 
     // Check connectivity first
     const net = await NetInfo.fetch();
-    if (!net.isConnected || net.isInternetReachable === false) {
+    const { schoolId, userId } = getSchoolScope();
+    if (this.isProcessing || !schoolId || !userId || !net.isConnected || net.isInternetReachable === false) {
       return {
         processed: 0,
         accepted: 0,
@@ -170,6 +175,7 @@ class CurriculumAnalyticsQueue {
       const eligibleItems = this.queue
         .filter(
           (item) =>
+            item.owner_id === userId && item.event.school_id === schoolId &&
             (item.status === 'PENDING' || item.status === 'FAILED_RETRYABLE') &&
             item.next_retry_at <= now
         )
@@ -200,7 +206,7 @@ class CurriculumAnalyticsQueue {
         const response = await api.post<BatchEventIngestionResponse>(
           '/curriculum/analytics/events/batch',
           payload,
-          { silent: true }
+          { silent: true, schoolId, _requestUserId: userId }
         );
 
         const acceptedSet = new Set(response?.accepted || []);
@@ -248,6 +254,12 @@ class CurriculumAnalyticsQueue {
         this.queue = remainingQueue;
         await this.persistQueue();
       } catch (networkErr: any) {
+        const active = getSchoolScope();
+        if (active.schoolId !== schoolId || active.userId !== userId) {
+          eligibleItems.forEach((item) => { item.status = 'PENDING'; });
+          await this.persistQueue();
+          return { processed: 0, accepted: 0, duplicates: 0, rejected: 0, remaining: this.queue.length };
+        }
         // Network or 5xx server failure
         console.warn('[CurriculumAnalyticsQueue] Batch network flush failed:', networkErr?.message || networkErr);
         const status = networkErr?.statusCode || networkErr?.status;
@@ -293,7 +305,9 @@ class CurriculumAnalyticsQueue {
   }
 
   getPendingCount(): number {
-    return this.queue.filter((i) => i.status === 'PENDING' || i.status === 'FAILED_RETRYABLE').length;
+    const { schoolId, userId } = getSchoolScope();
+    return this.queue.filter((item) => item.owner_id === userId && item.event.school_id === schoolId &&
+      (item.status === 'PENDING' || item.status === 'FAILED_RETRYABLE')).length;
   }
 
   getQueueSnapshot(): QueuedAnalyticsEvent[] {

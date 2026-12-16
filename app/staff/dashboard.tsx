@@ -19,7 +19,7 @@ import * as Haptics from '@/src/utils/haptics';
 import StaffHeader from '@/src/components/StaffHeader';
 import StaffHero from '@/src/components/staff-hero/StaffHero';
 import ViewAsBanner from '@/src/components/ViewAsBanner';
-import { SCHOOL_CONFIG } from '@/src/constants/schoolConfig';
+import { useSchoolBrand } from '@/src/hooks/useSchoolBrand';
 import { useEffectiveStaffId } from '@/src/hooks/useEffectiveStaffId';
 import { usePersistedSWR } from '@/src/hooks/usePersistedSWR';
 import { STAFF_QUICK_ACTIONS, type StaffDestination } from '@/src/config/staffNavigation';
@@ -224,6 +224,7 @@ function MenuCard({ item, badge, onPress, index }: { item: StaffDestination; bad
 
 // ─── Main Dashboard ───────────────────────────────────────────────────────────
 export default function StaffDashboard() {
+  const { name: schoolName } = useSchoolBrand();
   // The staff area is a single MaterialTopTabs (pager) navigator; this returns
   // that navigator so we can switch tabs the same way StaffFooter does.
   const navigation = useNavigation();
@@ -397,7 +398,7 @@ export default function StaffDashboard() {
             <StaffHero
               firstName={firstName}
               roleLine={roleLine}
-              chipLabel={SCHOOL_CONFIG.name}
+              chipLabel={schoolName}
               photoUrl={photoUrl}
               pendingLeaves={data?.pendingLeaves || 0}
               unreadUpdates={popupUnread || 0}

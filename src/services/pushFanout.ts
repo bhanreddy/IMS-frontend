@@ -1,9 +1,10 @@
+import { appLanguage } from '../config/appVariant';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, getApiBaseUrl } from './apiClient';
 import * as accountVault from './accountVault';
 import type { VaultAccount } from './accountVault';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, SCHOOL_ID } from '../constants/school';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../constants/school';
 
 /**
  * pushFanout.ts — Phase 3a: register the device's single FCM token under EVERY
@@ -200,7 +201,7 @@ export async function registerAllVaultedAccountsForPush(fcmToken: string): Promi
         fcmToken,
         accounts: batch,
         platform: Platform.OS,
-        language_code: languageCode,
+        language_code: appLanguage(languageCode) === 'te' ? 'te' : 'en',
       },
       { silent: true }
     );
@@ -240,7 +241,7 @@ export async function registerAllVaultedAccountsForPush(fcmToken: string): Promi
 // attaches the ACTIVE account's bearer + auto-injects school_id. To unregister a
 // *backgrounded* account we must authenticate as THAT account — so we build the
 // requests by hand with that account's own token, replicating exactly what
-// apiClient does for school_id (inject the compile-time SCHOOL_ID into the POST
+// apiClient does for school_id (inject the account’s verified school ID into the POST
 // body) and for the host (reusing apiClient's exported getApiBaseUrl()).
 //
 // PROOF OBLIGATION (invariant 2): nothing below calls a supabase.auth.* method,
@@ -291,7 +292,7 @@ export async function unregisterVaultedAccountStandalone(account: VaultAccount):
   // (b) Raw fetch to the backend /notifications/unregister as THIS account.
   //     - Authorization: this account's bearer (so the route's req.user.id, and
   //       therefore the DELETE WHERE user_id = ..., resolves to THIS account).
-  //     - Body school_id: the compile-time SCHOOL_ID, exactly as apiClient injects
+  //     - Body school_id: the vaulted account’s verified school ID, as apiClient injects
   //       (the route's requireSchoolId reads it from req.body).
   //     - fcm_token: the device's currently cached token (same source as notificationManager).
   try {
@@ -305,7 +306,7 @@ export async function unregisterVaultedAccountStandalone(account: VaultAccount):
           'Content-Type': 'application/json',
           Authorization: `Bearer ${accessToken}`,
         },
-        body: JSON.stringify({ school_id: String(SCHOOL_ID), fcm_token: fcmToken }),
+        body: JSON.stringify({ school_id: String(account.validatedUser.schoolId), fcm_token: fcmToken }),
       });
       if (!resp.ok) {
         console.warn(

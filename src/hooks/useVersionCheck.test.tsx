@@ -1,3 +1,4 @@
+jest.mock('../config/brand.json', () => ({ mode: 'fixed' }));
 /* eslint-disable @typescript-eslint/no-require-imports */
 import React from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
@@ -6,7 +7,7 @@ import { useVersionCheck } from './useVersionCheck';
 
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '5.1.9' }));
 jest.mock('expo-constants', () => ({ expoConfig: { version: '5.1.8' } }));
-jest.mock('../constants/school', () => ({ API_URL: 'https://example.test/api/v1' }));
+jest.mock('../constants/school', () => ({ ...jest.requireActual('../constants/school'), API_URL: 'https://example.test/api/v1' }));
 const { act, create } = require('react-test-renderer');
 let verdict: ReturnType<typeof useVersionCheck>;
 let root: { unmount(): void } | undefined;

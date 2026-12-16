@@ -32,11 +32,11 @@ import {
 } from '../../src/components/accounts/invoices/InvoiceHoverStyles';
 import { InvoicesSkeleton } from '../../src/components/accounts/invoices/InvoicesSkeleton';
 import { INVOICE_STATUS_META } from '../../src/components/accounts/invoices/InvoiceStatusTokens';
-import { SCHOOL_NAME } from '../../src/constants/school';
 import { SCHOOL_CONFIG } from '../../src/constants/schoolConfig';
 import { useAccountsWebChrome } from '../../src/contexts/AccountsWebChromeContext';
 import { useInvoices } from '../../src/hooks/useInvoices';
 import { useTheme } from '../../src/hooks/useTheme';
+import { useSchoolBrand } from '../../src/hooks/useSchoolBrand';
 import { accountsPalette } from '../../src/styles/clayTokens';
 import { styles as ds } from '@/src/theme/styles';
 import { Invoice, InvoiceSortOption, InvoiceStatusFilter } from '../../src/types/invoices';
@@ -77,6 +77,7 @@ const FEE_CHIP_SWEEPS: readonly ControlSweepVariant[] = ['chip-fee-0', 'chip-fee
 
 export default function AccountsInvoices() {
   const { isDark } = useTheme();
+  const { name: schoolName } = useSchoolBrand();
   const router = useRouter();
   const { shellActive, sidebarCollapsed } = useAccountsWebChrome();
   const { width } = useWindowDimensions();
@@ -221,7 +222,7 @@ export default function AccountsInvoices() {
       if (searchQuery.trim()) filterNotes.push(`Search: ${searchQuery.trim()}`);
 
       await exportInvoicesCsv(filteredInvoices, {
-        schoolName: SCHOOL_NAME || 'SchoolIMS',
+        schoolName,
         filterNote: filterNotes.length > 0 ? filterNotes.join(' · ') : undefined,
       });
 
@@ -235,7 +236,7 @@ export default function AccountsInvoices() {
     } finally {
       setExportingCsv(false);
     }
-  }, [effectiveFeeType, filteredInvoices, searchQuery, statusFilter]);
+  }, [effectiveFeeType, filteredInvoices, schoolName, searchQuery, statusFilter]);
 
   const renderItem = useCallback(
     ({ item, index }: { item: Invoice; index: number }) => (

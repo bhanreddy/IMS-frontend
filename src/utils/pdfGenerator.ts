@@ -115,6 +115,10 @@ async function mountReceiptHtmlForCapture(fullHtml: string): Promise<{ element: 
 // ─── Logo Loader ───────────────────────────────────────────────────────────────
 export const loadLogoAsBase64 = async (imageAsset: any): Promise<string | null> => {
   try {
+    if (imageAsset && typeof imageAsset === 'object' && typeof imageAsset.uri === 'string') {
+      const { toBase64Uri } = await import('./toBase64Uri');
+      return toBase64Uri(imageAsset.uri);
+    }
     // If it's a remote URL already, return as is
     if (typeof imageAsset === 'string' && imageAsset.startsWith('http')) {
       return imageAsset;
@@ -1013,6 +1017,7 @@ function formatClassSection(transaction: FeeTransaction): string | null {
 }
 
 export const generateReceiptPDF = async (transaction: FeeTransaction) => {
+  const brand = { ...SCHOOL_CONFIG };
   try {
     const { feeDues, fatherName, fatherMobile, receiptNo } = await resolveReceiptContext(transaction);
     const studentName = transaction.student_name || 'Student';
@@ -1084,10 +1089,10 @@ export const generateReceiptPDF = async (transaction: FeeTransaction) => {
     const isFullyPaid = displayOutstanding <= 0;
     const showDiscountColumn = totalDiscountAll > 0 || (transaction.discount ?? 0) > 0;
 
-    const logoBase64 = await loadLogoAsBase64(SCHOOL_CONFIG.logo);
+    const logoBase64 = await loadLogoAsBase64(brand.logo);
     const cardLogoHtml = logoBase64
-      ? `<img src="${logoBase64}" class="rc-logo" alt="" />`
-      : `<div class="rc-logo-fallback">${SCHOOL_CONFIG.name.slice(0, 2).toUpperCase()}</div>`;
+      ? `<img src="${escapeHtml(logoBase64)}" class="rc-logo" alt="" />`
+      : `<div class="rc-logo-fallback">${escapeHtml(brand.name.slice(0, 2).toUpperCase())}</div>`;
 
     const clerkName = transaction.received_by || '';
     const dueLabel = isFullyPaid ? 'Total Outstanding' : 'Outstanding Balance';
@@ -1155,8 +1160,8 @@ export const generateReceiptPDF = async (transaction: FeeTransaction) => {
         <div class="rc-header">
           ${cardLogoHtml}
           <div class="rc-head-text">
-            <div class="rc-school">${SCHOOL_CONFIG.name}</div>
-            <div class="rc-school-sub">${[SCHOOL_CONFIG.address, `Academic Year: ${academicYearText}`].filter(Boolean).join(' · ')}</div>
+            <div class="rc-school">${escapeHtml(brand.name)}</div>
+            <div class="rc-school-sub">${escapeHtml([brand.address, `Academic Year: ${academicYearText}`].filter(Boolean).join(' · '))}</div>
           </div>
         </div>
         <div class="rc-info">
@@ -1252,6 +1257,7 @@ export const generateReceiptPDF = async (transaction: FeeTransaction) => {
 
 // ─── Invoice PDF ───────────────────────────────────────────────────────────────
 export const generateInvoicePDF = async (invoice: Invoice) => {
+  const brand = { ...SCHOOL_CONFIG };
   try {
     const studentName = invoice.student?.person?.display_name || 'Student';
     const admissionNo = invoice.student?.admission_no || 'N/A';
@@ -1279,21 +1285,21 @@ export const generateInvoicePDF = async (invoice: Invoice) => {
     dueDateObj.setDate(dueDateObj.getDate() + 30);
     const dueDate = dueDateObj.toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
 
-    const logoBase64 = await loadLogoAsBase64(SCHOOL_CONFIG.logo);
+    const logoBase64 = await loadLogoAsBase64(brand.logo);
     const logoHtml = logoBase64
-      ? `<img src="${logoBase64}" class="school-logo" alt="" />`
-      : `<div class="school-logo-fallback">${SCHOOL_CONFIG.name.slice(0, 2).toUpperCase()}</div>`;
+      ? `<img src="${escapeHtml(logoBase64)}" class="school-logo" alt="" />`
+      : `<div class="school-logo-fallback">${escapeHtml(brand.name.slice(0, 2).toUpperCase())}</div>`;
     const schoolBrandHtml = `
               <div class="school-brand">
                 ${logoHtml}
                 <div class="school-info">
-                  <div class="school-name">${SCHOOL_CONFIG.name}</div>
-                  <div class="school-sub">${SCHOOL_CONFIG.address || ''}</div>
+                  <div class="school-name">${escapeHtml(brand.name)}</div>
+                  <div class="school-sub">${escapeHtml(brand.address)}</div>
                   ${SCHOOL_RECOGNITION_LINE ? `<div class="school-reg">${SCHOOL_RECOGNITION_LINE}</div>` : ''}
                 </div>
               </div>`;
     const watermarkHtml = logoBase64
-      ? `<img src="${logoBase64}" class="watermark-logo" alt="" />`
+      ? `<img src="${escapeHtml(logoBase64)}" class="watermark-logo" alt="" />`
       : `<div class="watermark">${statusLabel}</div>`;
 
     const academicYearText =
@@ -1333,8 +1339,8 @@ export const generateInvoicePDF = async (invoice: Invoice) => {
               </div>
               <div class="info-box highlight">
                 <div class="info-label">Bill From</div>
-                <div class="info-value">${SCHOOL_CONFIG.name}</div>
-                <div class="info-sub">${SCHOOL_CONFIG.address || ''}</div>
+                <div class="info-value">${escapeHtml(brand.name)}</div>
+                <div class="info-sub">${escapeHtml(brand.address)}</div>
               </div>
               <div class="info-box">
                 <div class="info-label">Invoice Date</div>
@@ -1408,7 +1414,7 @@ export const generateInvoicePDF = async (invoice: Invoice) => {
               <div style="font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:0.6px; color:#92400E; margin-bottom:5px;">Payment Instructions</div>
               <div style="font-size:11px; color:#78350F; line-height:1.6;">
                 Please make the payment before <strong>${dueDate}</strong> to avoid late fees.<br/>
-                ${SCHOOL_CONFIG.contact ? `For queries, contact: <strong>${SCHOOL_CONFIG.contact}</strong>` : ''}
+                ${brand.contact ? `For queries, contact: <strong>${escapeHtml(brand.contact)}</strong>` : ''}
               </div>
             </div>` : ''}
 
@@ -1430,8 +1436,8 @@ export const generateInvoicePDF = async (invoice: Invoice) => {
             <div class="doc-footer">
               <p>📄 This is a system-generated invoice. Please retain for your records.</p>
               <p>
-                ${SCHOOL_CONFIG.contact ? `<strong>Phone:</strong> ${SCHOOL_CONFIG.contact}` : ''}
-                ${SCHOOL_CONFIG.website ? ` &nbsp;|&nbsp; <strong>Web:</strong> ${SCHOOL_CONFIG.website}` : ''}
+                ${brand.contact ? `<strong>Phone:</strong> ${escapeHtml(brand.contact)}` : ''}
+                ${brand.website ? ` &nbsp;|&nbsp; <strong>Web:</strong> ${escapeHtml(brand.website)}` : ''}
               </p>
               <p style="margin-top:3px;">Generated on ${new Date().toLocaleString('en-IN')}</p>
             </div>

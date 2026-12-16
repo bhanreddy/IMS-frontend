@@ -1,8 +1,9 @@
+import { APP_LABEL } from '@/src/config/appVariant';
 import { APIError } from '../../services/apiClient';
 import { QrPayloadError } from './qrPayload';
 
 export const LOGIN_QR_USER_ERRORS = {
-  INVALID: 'This QR code is not a valid SchoolIMS login QR.',
+  INVALID: `This QR code is not a valid ${APP_LABEL} login QR.`,
   EXPIRED: 'This QR code has expired. Please generate a new QR.',
   REVOKED: 'This QR code has been revoked by your school administrator.',
   ALREADY_USED: 'This login QR is no longer valid. Please request a new QR from your school.',
@@ -10,8 +11,8 @@ export const LOGIN_QR_USER_ERRORS = {
   USER_INACTIVE: 'This account is currently inactive.',
   LOGIN_NOT_ALLOWED: 'QR login is not allowed for this account.',
   CAMERA: 'Camera access is required to scan your login QR.',
-  NETWORK: 'Unable to reach SchoolIMS. Check your internet connection and try again.',
-  TIMEOUT: 'SchoolIMS took too long to respond. Please try again.',
+  NETWORK: `Unable to reach ${APP_LABEL}. Check your internet connection and try again.`,
+  TIMEOUT: `${APP_LABEL} took too long to respond. Please try again.`,
   SESSION: "We couldn't complete the login. Please try again.",
   AUTH: 'Unable to sign in using this QR. Please contact your school administrator.',
   UNAVAILABLE: "We couldn't complete QR login right now. Please try again.",

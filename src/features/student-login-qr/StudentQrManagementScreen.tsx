@@ -1,3 +1,4 @@
+import { APP_LABEL } from '@/src/config/appVariant';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -704,7 +705,7 @@ export default function StudentQrManagementScreen({ embedded = false }: { embedd
                     Print private student login cards
                   </Text>
                   <Text style={styles.heroCopy}>
-                    Each student scans their card in SchoolIMS to sign in. Passwords are never shown on screen or on the card.
+                    Each student scans their card in {APP_LABEL} to sign in. Passwords are never shown on screen or on the card.
                   </Text>
                 </View>
                 <View style={styles.securityBadge}>
@@ -731,7 +732,7 @@ export default function StudentQrManagementScreen({ embedded = false }: { embedd
                     </Text>
                     <Text style={styles.schoolHeroTitle}>Print student login cards</Text>
                     <Text style={styles.schoolHeroSubtitle}>
-                      Students scan their cards in SchoolIMS to sign in.
+                      Students scan their cards in {APP_LABEL} to sign in.
                     </Text>
                   </View>
                 </View>

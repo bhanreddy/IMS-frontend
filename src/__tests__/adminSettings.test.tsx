@@ -1,3 +1,4 @@
+import { APP_LABEL, IS_NAMMA, LOCAL_LANGUAGE } from '../config/appVariant';
 /* eslint-disable @typescript-eslint/no-require-imports */
 import React from 'react';
 import { Linking } from 'react-native';
@@ -16,6 +17,7 @@ const mockChangeLanguage = jest.fn().mockResolvedValue(undefined);
 const mockFingerprint = { showRow: true, enabled: false, busy: false, setEnabled: jest.fn().mockResolvedValue({ ok: true }) };
 let mockDark = false;
 let mockLanguage = 'en';
+const toggleLanguage = IS_NAMMA ? 'Toggle Kannada language' : 'Toggle Telugu language';
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, replace: mockReplace }) }));
 jest.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: { displayName: 'Regression Test Administrator', userId: 'test-id-123', photoUrl: 'https://test.invalid/avatar' }, role: 'admin', signOut: mockSignOut }) }));
@@ -86,14 +88,14 @@ it('preserves the existing managed-profile notice and password route', async () 
 
 it('delegates theme and both language choices to the existing integrations', async () => {
   await mount();
-  await act(async () => { toggle('Toggle Dark Mode').props.onValueChange(true); toggle('Toggle Telugu language').props.onValueChange(true); });
-  expect(mockToggleTheme).toHaveBeenCalled(); expect(mockChangeLanguage).toHaveBeenCalledWith('te');
-  await act(async () => toggle('Toggle Telugu language').props.onValueChange(false));
+  await act(async () => { toggle('Toggle Dark Mode').props.onValueChange(true); toggle(toggleLanguage).props.onValueChange(true); });
+  expect(mockToggleTheme).toHaveBeenCalled(); expect(mockChangeLanguage).toHaveBeenCalledWith(LOCAL_LANGUAGE);
+  await act(async () => toggle(toggleLanguage).props.onValueChange(false));
   expect(mockChangeLanguage).toHaveBeenCalledWith('en');
-  mockDark = true; mockLanguage = 'te';
+  mockDark = true; mockLanguage = LOCAL_LANGUAGE;
   await act(async () => tree.update(<AdminSettings />));
   expect(toggle('Toggle Dark Mode').props.value).toBe(true);
-  expect(toggle('Toggle Telugu language').props.value).toBe(true);
+  expect(toggle(IS_NAMMA ? 'ಕನ್ನಡ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆ ಮಾಡಿ' : toggleLanguage).props.value).toBe(true);
 });
 
 it('preserves section search, combined category filtering and reset', async () => {
@@ -192,7 +194,7 @@ it('requires confirmation before deletion or sign-out', async () => {
   // The known placeholder is deliberately preserved, not fixed as part of UI work.
   await act(async () => deletion[1].onPress());
   expect(Linking.openURL).toHaveBeenCalledWith('https://example.com/delete-account');
-  await press('Sign Out of SchoolIMS');
+  await press(`Sign Out of ${APP_LABEL}`);
   expect(mockSignOut).not.toHaveBeenCalled();
   const signOutConfirmation = alert.mock.calls.at(-1)?.[2];
   expect(signOutConfirmation[0].style).toBe('cancel');

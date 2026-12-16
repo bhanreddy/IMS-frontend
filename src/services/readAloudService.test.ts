@@ -7,6 +7,11 @@ describe('readAloudService language selection', () => {
     expect(detectSpeechLanguage('Complete exercise five by Monday.')).toBe('en-IN');
   });
 
+  it('recognizes Kannada with and without English abbreviations', () => {
+    expect(detectSpeechLanguage('ನಾಳೆ ಶಾಲೆಗೆ ರಜೆ.')).toBe('kn-IN');
+    expect(detectSpeechLanguage('GPS ಮಾಹಿತಿ')).toBe('kn-IN');
+  });
+
   it('selects a Telugu India voice for Telugu card content', () => {
     expect(detectSpeechLanguage('సోమవారం లోపు ఐదవ అభ్యాసాన్ని పూర్తి చేయండి.')).toBe('te-IN');
   });

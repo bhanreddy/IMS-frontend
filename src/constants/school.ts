@@ -1,18 +1,77 @@
-/**
- * Single Source of Truth for Build-time School Identity
- * This module ensures the app behaves as a single-tenant instance
- * compiled specifically for ONE school at build time.
- */
+import type { SchoolProfile } from '../services/schoolService';
 
-export const SCHOOL_ID: number = Number(process.env.EXPO_PUBLIC_SCHOOL_ID);
-export const SCHOOL_CODE: string = process.env.EXPO_PUBLIC_SCHOOL_CODE ?? '';
-export const SCHOOL_NAME: string = process.env.EXPO_PUBLIC_SCHOOL_NAME ?? 'School';
-export const SCHOOL_LOGO: string = process.env.EXPO_PUBLIC_SCHOOL_LOGO ?? '';
-export const API_URL: string = process.env.EXPO_PUBLIC_API_URL ?? '';
-export const SUPABASE_URL: string = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
-export const SUPABASE_ANON_KEY: string = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
+import { IS_REGIONAL, APP_LABEL, parseSchoolId } from '../config/appVariant';
+import brand from '../config/brand.json';
+
+export { parseSchoolId };
+const fixedId = IS_REGIONAL ? null : parseSchoolId(process.env.EXPO_PUBLIC_SCHOOL_ID);
+export const SCHOOL_CODE = IS_REGIONAL ? '' : process.env.EXPO_PUBLIC_SCHOOL_CODE ?? '';
+export const APP_NAME = IS_REGIONAL ? APP_LABEL : process.env.EXPO_PUBLIC_SCHOOL_NAME ?? 'School';
+export const APP_TAGLINE = (brand as { tagline?: string }).tagline ?? '';
+export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
+export const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+export const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
+
+type SchoolScope = {
+  schoolId: number | null;
+  userId: string | null;
+  profile: SchoolProfile | null;
+};
+
+let scope: SchoolScope = { schoolId: fixedId, userId: null, profile: null };
+const listeners = new Set<() => void>();
+
+// Live bindings for legacy utilities that run outside React. Never read these
+// into module-level caches. Interactive branding subscribes to the same scope.
+export let SCHOOL_ID = fixedId ?? 0;
+export let SCHOOL_NAME = APP_NAME;
+export let SCHOOL_LOGO = IS_REGIONAL ? '' : process.env.EXPO_PUBLIC_SCHOOL_LOGO ?? '';
+
+export function getSchoolScope(): SchoolScope {
+  return scope;
+}
+
+export function subscribeToSchoolScope(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+function publishScope(next: SchoolScope): void {
+  scope = next;
+  SCHOOL_ID = next.schoolId ?? 0;
+  if (IS_REGIONAL) {
+    SCHOOL_NAME = next.profile?.name?.trim() || (next.schoolId ? 'School' : APP_NAME);
+    SCHOOL_LOGO = next.profile?.logo_url?.trim() || '';
+  }
+  for (const listener of listeners) listener();
+}
+
+export function setActiveSchool(user: { schoolId: number; userId: string } | null): void {
+  const schoolId = IS_REGIONAL ? parseSchoolId(user?.schoolId) : fixedId;
+  const userId = schoolId ? user?.userId ?? null : null;
+  if (scope.schoolId === schoolId && scope.userId === userId) return;
+  publishScope({
+    schoolId,
+    userId,
+    profile: scope.schoolId === schoolId ? scope.profile : null,
+  });
+}
+
+export function setSchoolProfile(schoolId: number, userId: string, profile: SchoolProfile): void {
+  if (!IS_REGIONAL || scope.schoolId !== schoolId || scope.userId !== userId) return;
+  publishScope({ ...scope, profile });
+}
 
 export function validateBuildConfig(): void {
+  if (IS_REGIONAL) {
+    const missing = Object.entries({
+      EXPO_PUBLIC_API_URL: API_URL,
+      EXPO_PUBLIC_SUPABASE_URL: SUPABASE_URL,
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: SUPABASE_ANON_KEY,
+    }).filter(([, value]) => !value.trim()).map(([key]) => key);
+    if (missing.length) throw new Error('Missing backend configuration: ' + missing.join(', '));
+    return;
+  }
   const errors: string[] = [];
 
   if (!SCHOOL_ID || isNaN(SCHOOL_ID) || SCHOOL_ID <= 0) {

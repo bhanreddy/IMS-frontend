@@ -1,5 +1,4 @@
 import i18n from '../i18n';
-import { SCHOOL_ID } from '../constants/school';
 import * as accountVault from './accountVault';
 import {
   consumeFingerprintTicket,
@@ -91,6 +90,7 @@ export async function requireFingerprintForVaultAccount(
   }
 
   let roleCode: string | null | undefined;
+  let schoolId: number;
   try {
     const accounts = await accountVault.listAccounts();
     const target = accounts.find((a) => a.userId === userId);
@@ -104,6 +104,7 @@ export async function requireFingerprintForVaultAccount(
       };
     }
     roleCode = target.validatedUser?.role?.code;
+    schoolId = target.validatedUser.schoolId;
   } catch {
     return {
       allowed: false,
@@ -118,7 +119,7 @@ export async function requireFingerprintForVaultAccount(
   // 'unknown' means SecureStore could not be read for an otherwise eligible
   // account. We cannot prove it is unprotected, so it is treated as protected
   // and falls through to verify, which refuses with a storage error.
-  const state = await getFingerprintOptInState({ schoolId: SCHOOL_ID, userId, roleCode });
+  const state = await getFingerprintOptInState({ schoolId, userId, roleCode });
   if (state === 'off') return { allowed: true };
 
   // A screen that just verified this exact account (the login screen's
@@ -127,7 +128,7 @@ export async function requireFingerprintForVaultAccount(
   if (consumeFingerprintTicket(userId)) return { allowed: true };
 
   const result = await verifyFingerprintForAccount(
-    { schoolId: SCHOOL_ID, userId, roleCode },
+    { schoolId, userId, roleCode },
     getFingerprintPromptCopy()
   );
 

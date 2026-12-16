@@ -1,6 +1,8 @@
+import { APP_LABEL, IS_REGIONAL, LOCAL_LANGUAGE, appLanguage, parseSchoolId, type AppLanguage } from '@/src/config/appVariant';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
+  Pressable,
   Text,
   TouchableOpacity,
   StyleSheet,
@@ -37,9 +39,11 @@ import {
   getVaultAccountSubtitle,
 } from '@/src/utils/portalRoutes';
 import { isStudentRole, isStaffPortalRole } from '@/src/utils/roleHelpers';
-import { SCHOOL_ID } from '@/src/constants/school';
+import { APP_LOGO } from '@/src/config/appLogo';
+import { ManaEntryArt, ManaEntryBar } from '@/src/components/auth/ManaEntryChrome';
+import { MANA_PALETTE as palette } from '@/src/constants/brandPalette';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SCHOOL_CONFIG } from '@/src/constants/schoolConfig';
-import { isTelugu } from '@/src/utils/lang';
 import * as Haptics from '@/src/utils/haptics';
 import {
   isFingerprintEnabledForAccount,
@@ -82,12 +86,16 @@ const UnifiedLoginScreen: React.FC = () => {
   const styles = getStyles(C);
   const router = useRouter();
   const { t, i18n } = useTranslation();
-  const { toggleTheme } = useTheme();
+  const { toggleTheme, theme, isDark } = useTheme();
+  const [formError, setFormError] = useState('');
+  const [accessSchoolId, setAccessSchoolId] = useState('');
+  const emailInput = useRef<TextInput>(null);
+  const passwordInput = useRef<TextInput>(null);
   const { user, loading: authLoading, signIn, switchAccount } = useAuth();
-  const isTeluguLang = isTelugu(i18n.language);
+  const isLocalLang = appLanguage(i18n.language) === LOCAL_LANGUAGE;
 
-  const setLanguage = async (language: 'en' | 'te') => {
-    if ((language === 'te') === isTeluguLang) return;
+  const setLanguage = async (language: AppLanguage) => {
+    if ((language === LOCAL_LANGUAGE) === isLocalLang) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await Promise.all([
       i18n.changeLanguage(language),
@@ -115,7 +123,7 @@ const UnifiedLoginScreen: React.FC = () => {
   // ── Form-reactive doodle state ──────────────────────────────────────────────
   const reduceMotion = useReducedMotion();
   const motionEnabled = !reduceMotion;
-  const { width: winW } = useWindowDimensions();
+  const { width: winW, height } = useWindowDimensions();
   const doodleSize = Math.min(Math.max(Math.round(winW * 0.24), 88), 124);
   const [focusedField, setFocusedField] = useState<LoginFocusedField>(null);
   const [loginResult, setLoginResult] = useState<'success' | 'error' | null>(null);
@@ -155,7 +163,7 @@ const UnifiedLoginScreen: React.FC = () => {
       const enabled = await Promise.all(
         accts.map(async (acct) =>
           (await isFingerprintEnabledForAccount({
-            schoolId: SCHOOL_ID,
+            schoolId: acct.validatedUser.schoolId,
             userId: acct.userId,
             roleCode: acct.validatedUser?.role?.code,
           }))
@@ -177,7 +185,8 @@ const UnifiedLoginScreen: React.FC = () => {
 
   // If a session is already live (or being restored), never show the form —
   // useAuthGuard routes the user to their dashboard.
-  if (authLoading || user) {
+  const busy = loading || !!switchingId;
+  if ((authLoading && !busy) || user) {
     return (
       <View style={styles.loadingScreen}>
         <LogoLoader size={56} color={C.accent} />
@@ -250,7 +259,7 @@ const UnifiedLoginScreen: React.FC = () => {
     try {
       const result = await verifyFingerprintForAccount(
         {
-          schoolId: SCHOOL_ID,
+          schoolId: acct.validatedUser.schoolId,
           userId: acct.userId,
           roleCode: acct.validatedUser?.role?.code,
         },
@@ -291,9 +300,14 @@ const UnifiedLoginScreen: React.FC = () => {
   // ── Out-of-hours access request (Accounts department) ──────────────────────
   const handleRequestAccess = async () => {
     if (!restrictedUserId) return;
+    const schoolId = IS_REGIONAL ? parseSchoolId(accessSchoolId) : null;
+    if (IS_REGIONAL && !schoolId) {
+      showAlert({ type: 'error', title: 'School ID required', message: 'Enter the school ID provided by your administrator.' });
+      return;
+    }
     setRequestingAccess(true);
     try {
-      await AccessControlService.requestOutOfHoursAccess(restrictedUserId, 'accounts', accessReason);
+      await AccessControlService.requestOutOfHoursAccess(restrictedUserId, 'accounts', accessReason, schoolId ?? undefined);
       showAlert({ type: 'success', title: 'Request Sent', message: 'Your request has been sent to the Admin for approval.' });
       setShowAccessModal(false);
       setAccessReason('');
@@ -307,18 +321,24 @@ const UnifiedLoginScreen: React.FC = () => {
   // ── Validate & sign in (any role) ──────────────────────────────────────────
   const handleLogin = async () => {
     if (loading || switchingId) return;
-    let hasErr = false;
-    if (!email) { setEmailError('Email is required'); hasErr = true; }
-    if (!password) { setPasswordError('Password is required'); hasErr = true; }
-    if (hasErr) return;
+    setFormError('');
+    const missingEmail = !email.trim();
+    const missingPassword = !password;
+    setEmailError(missingEmail ? t('manaEntry.emailRequired') : '');
+    setPasswordError(missingPassword ? t('manaEntry.passwordRequired') : '');
+    if (missingEmail || missingPassword) {
+      (missingEmail ? emailInput : passwordInput).current?.focus();
+      return;
+    }
 
     setLoading(true);
     try {
-      const response = await signIn(email, password);
+      const response = await signIn(email.trim(), password);
 
       if (response.error || !response.session) {
         flagLoginError();
-        showAlert({ type: 'error', title: 'Login Failed', message: response.error || 'Invalid credentials' });
+        if (IS_REGIONAL) setFormError(response.error || 'Invalid credentials');
+        else showAlert({ type: 'error', title: 'Login Failed', message: response.error || 'Invalid credentials' });
         return;
       }
 
@@ -330,10 +350,13 @@ const UnifiedLoginScreen: React.FC = () => {
       // Accounts department outside school hours — offer the access-request flow.
       if (err?.code === 'OUT_OF_HOURS_NO_ACCESS' && err.userId) {
         setRestrictedUserId(err.userId);
+        const saved = savedAccounts.find(account => account.userId === err.userId);
+        setAccessSchoolId(saved ? String(saved.validatedUser.schoolId) : '');
         setShowAccessModal(true);
       } else {
         flagLoginError();
-        showAlert({ type: 'error', title: 'Login Failed', message: err?.message || 'Invalid credentials' });
+        if (IS_REGIONAL) setFormError(err?.message || 'Invalid credentials');
+        else showAlert({ type: 'error', title: 'Login Failed', message: err?.message || 'Invalid credentials' });
       }
     } finally {
       setLoading(false);
@@ -341,6 +364,194 @@ const UnifiedLoginScreen: React.FC = () => {
   };
 
   // ─────────────────────────────────────────────────────────────────────────
+
+  if (IS_REGIONAL) {
+    const colors = theme.colors;
+    const compact = height < 620;
+    const wide = winW >= 900;
+    return (
+      <SafeAreaView style={[manaStyles.safe, { backgroundColor: colors.background }]}>
+        <LinearGradient pointerEvents="none" colors={isDark ? [colors.background, '#182535'] : [palette.cream, palette.paper]} style={StyleSheet.absoluteFill} />
+        <KeyboardAvoidingView style={manaStyles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ScrollView contentContainerStyle={manaStyles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <View style={[manaStyles.page, wide && manaStyles.widePage]}>
+              <ManaEntryBar onBack={() => router.replace('/welcome')} />
+
+              <View style={[manaStyles.workspace, compact && manaStyles.workspaceCompact, wide && manaStyles.workspaceWide]}>
+                <View style={[manaStyles.form, compact && manaStyles.formCompact, wide && manaStyles.formWide, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  <View style={manaStyles.formAccent} />
+                  <View style={manaStyles.formHeading}>
+                    <View style={manaStyles.headingCopy}>
+                      <Text style={[manaStyles.eyebrow, { color: colors.primary }]}>{t('manaEntry.welcomeBack')}</Text>
+                      <Text accessibilityRole="header" style={[manaStyles.title, winW < 360 && manaStyles.titleSmall, { color: colors.textStrong }]}>{t('manaEntry.signIn')}</Text>
+                    </View>
+                    {winW >= 360 && <View style={[manaStyles.formSeal, { borderColor: colors.border }]}>
+                      <Image source={APP_LOGO} style={manaStyles.formLogo} resizeMode="contain" />
+                    </View>}
+                  </View>
+                  <Text style={[manaStyles.subhead, { color: colors.textSecondary }]}>{t('manaEntry.loginDescription')}</Text>
+
+                  <View style={manaStyles.fields}>
+                    <View style={manaStyles.field}>
+                      <Text style={[manaStyles.fieldLabel, { color: colors.text }]}>{t('emailAddress')}</Text>
+                      <View style={[manaStyles.fieldInput, { backgroundColor: colors.card, borderColor: emailError ? colors.danger : focusedField === 'email' ? colors.primary : colors.border }]}>
+                        <Ionicons name="mail-outline" size={20} color={focusedField === 'email' ? colors.primary : colors.textSecondary} />
+                        <TextInput
+                          ref={emailInput}
+                          accessibilityLabel={t('emailAddress')}
+                          style={[manaStyles.input, { color: colors.text }]}
+                          placeholder="you@example.com"
+                          placeholderTextColor={colors.textMuted}
+                          keyboardType="email-address"
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          autoComplete="email"
+                          textContentType="username"
+                          returnKeyType="next"
+                          editable={!busy}
+                          value={email}
+                          onFocus={() => setFocusedField('email')}
+                          onBlur={() => setFocusedField(null)}
+                          onChangeText={value => { setEmail(value); setEmailError(''); setFormError(''); }}
+                          onSubmitEditing={() => passwordInput.current?.focus()}
+                        />
+                      </View>
+                      {emailError ? <Text accessibilityLiveRegion="polite" style={[manaStyles.error, { color: colors.danger }]}>{emailError}</Text> : null}
+                    </View>
+
+                    <View style={manaStyles.field}>
+                      <Text style={[manaStyles.fieldLabel, { color: colors.text }]}>{t('password')}</Text>
+                      <View style={[manaStyles.fieldInput, { backgroundColor: colors.card, borderColor: passwordError ? colors.danger : focusedField === 'password' ? colors.primary : colors.border }]}>
+                        <Ionicons name="lock-closed-outline" size={20} color={focusedField === 'password' ? colors.primary : colors.textSecondary} />
+                        <TextInput
+                          ref={passwordInput}
+                          accessibilityLabel={t('password')}
+                          style={[manaStyles.input, { color: colors.text }]}
+                          placeholder="••••••••"
+                          placeholderTextColor={colors.textMuted}
+                          secureTextEntry={!showPassword}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          autoComplete="current-password"
+                          textContentType="password"
+                          returnKeyType="go"
+                          editable={!busy}
+                          value={password}
+                          onFocus={() => setFocusedField('password')}
+                          onBlur={() => setFocusedField(null)}
+                          onChangeText={value => { setPassword(value); setPasswordError(''); setFormError(''); }}
+                          onSubmitEditing={handleLogin}
+                        />
+                        <Pressable accessibilityRole="button" accessibilityLabel={t(showPassword ? 'manaEntry.hidePassword' : 'manaEntry.showPassword')} style={manaStyles.iconButton} onPress={() => setShowPassword(value => !value)}>
+                          <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={21} color={colors.textSecondary} />
+                        </Pressable>
+                      </View>
+                      {passwordError ? <Text accessibilityLiveRegion="polite" style={[manaStyles.error, { color: colors.danger }]}>{passwordError}</Text> : null}
+                    </View>
+                  </View>
+
+                  {formError ? (
+                    <Text accessibilityRole="alert" style={[manaStyles.formError, { color: colors.danger, backgroundColor: colors.alertBgDanger }]}>{formError}</Text>
+                  ) : null}
+
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('manaEntry.signIn')} accessibilityState={{ busy: loading, disabled: busy }} disabled={busy} onPress={handleLogin} style={({ pressed }) => [manaStyles.submit, (pressed || busy) && manaStyles.dimmed]}>
+                    {loading ? <ActivityIndicator color={palette.cream} /> : (
+                      <>
+                        <Text style={manaStyles.submitLabel}>{t('manaEntry.signIn')}</Text>
+                        <View style={manaStyles.submitArrow}><Ionicons name="arrow-forward" size={21} color={palette.cream} /></View>
+                      </>
+                    )}
+                  </Pressable>
+
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('manaEntry.qrTitle')} disabled={busy} onPress={() => router.push('/qr-login')} style={({ pressed }) => [manaStyles.qr, { borderColor: colors.border }, (pressed || busy) && manaStyles.dimmed]}>
+                    <View style={[manaStyles.qrIcon, { backgroundColor: colors.card }]}><Ionicons name="qr-code-outline" size={22} color={colors.navIconActive} /></View>
+                    <View style={manaStyles.accountName}>
+                      <Text style={[manaStyles.fieldLabel, { color: colors.text }]}>{t('manaEntry.qrTitle')}</Text>
+                      <Text style={[manaStyles.qrDetail, { color: colors.textSecondary }]}>{t('manaEntry.qrDetail')}</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+                  </Pressable>
+
+                  <Pressable accessibilityRole="link" disabled={busy} onPress={() => router.push('/forgot-password')} style={manaStyles.helpLink}>
+                    <Text style={[manaStyles.linkLabel, { color: colors.navIconActive }]}>{t('forgotPassword')}</Text>
+                  </Pressable>
+
+                  {savedAccounts.length > 0 && (
+                    <View style={[manaStyles.saved, { borderColor: colors.border, backgroundColor: colors.card }]}>
+                      <Text style={[manaStyles.fieldLabel, { color: colors.text }]}>{t('manaEntry.continueAs')}</Text>
+                      {savedAccounts.map(acct => (
+                        <View key={acct.userId} style={manaStyles.savedRow}>
+                          <Pressable accessibilityRole="button" disabled={busy} onPress={() => handleContinueAs(acct)} style={manaStyles.account}>
+                            {acct.photoUrl ? (
+                              <Image source={{ uri: acct.photoUrl }} style={manaStyles.avatar} />
+                            ) : (
+                              <View style={[manaStyles.avatar, manaStyles.center, { backgroundColor: colors.navPill }]}>
+                                <Text style={{ color: colors.navIconActive, fontWeight: '800' }}>{acct.displayName?.trim().charAt(0).toUpperCase() || 'M'}</Text>
+                              </View>
+                            )}
+                            <View style={manaStyles.accountName}>
+                              <Text numberOfLines={1} style={[manaStyles.fieldLabel, { color: colors.text }]}>{acct.displayName || t('manaEntry.account')}</Text>
+                              <Text numberOfLines={1} style={{ color: colors.textSecondary, fontSize: 12 }}>{getVaultAccountSubtitle(acct)}</Text>
+                            </View>
+                          </Pressable>
+                          {switchingId === acct.userId ? <ActivityIndicator color={colors.primary} /> : (
+                            <>
+                              {fingerprintAccountIds.has(acct.userId) && (
+                                <Pressable accessibilityRole="button" accessibilityLabel={t('fingerprint.signInWith')} disabled={busy} style={manaStyles.iconButton} onPress={() => handleFingerprintContinue(acct)}>
+                                  <Ionicons name="finger-print-outline" size={22} color={colors.primary} />
+                                </Pressable>
+                              )}
+                              <Pressable accessibilityRole="button" accessibilityLabel={t('manaEntry.removeAccount')} disabled={busy} style={manaStyles.iconButton} onPress={() => handleRemoveSaved(acct)}>
+                                <Ionicons name="close" size={19} color={colors.textSecondary} />
+                              </Pressable>
+                            </>
+                          )}
+                        </View>
+                      ))}
+                    </View>
+                  )}
+                </View>
+                {wide && (
+                  <View accessible={false} importantForAccessibility="no-hide-descendants" style={manaStyles.stage}>
+                    <LinearGradient colors={[palette.navy, '#243E55']} style={StyleSheet.absoluteFill} />
+                    <View style={manaStyles.stageFrame} />
+                    <View style={manaStyles.stageCopy}>
+                      <Text style={manaStyles.stageKicker}>{APP_LABEL.toUpperCase()} · NEXSYRUS</Text>
+                      <Text style={manaStyles.stageTitle}>{t('manaEntry.loginStory')}</Text>
+                      <Text style={manaStyles.stageDescription}>{t('manaEntry.loginStoryDetail')}</Text>
+                    </View>
+                    <View pointerEvents="none" style={manaStyles.stageIllustration}><ManaEntryArt /></View>
+                  </View>
+                )}
+              </View>
+              <View style={manaStyles.footer}>
+                <View style={[manaStyles.footerLine, { backgroundColor: colors.border }]} />
+                <Text style={[manaStyles.footerText, { color: colors.textSecondary }]}>{APP_LABEL.toUpperCase()} · NEXSYRUS</Text>
+                <View style={[manaStyles.footerLine, { backgroundColor: colors.border }]} />
+              </View>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+
+        <Modal transparent animationType="fade" visible={showAccessModal} onRequestClose={() => setShowAccessModal(false)}>
+          <View style={manaStyles.scrim}>
+            <View style={[manaStyles.accessCard, { backgroundColor: colors.surface }]}>
+              <Text accessibilityRole="header" style={[manaStyles.accessTitle, { color: colors.text }]}>Request access</Text>
+              <Text style={{ color: colors.textSecondary }}>Sign-in is restricted outside school hours. You can ask your administrator for temporary access.</Text>
+              <TextInput accessibilityLabel="School ID" placeholder="School ID" placeholderTextColor={colors.textMuted} value={accessSchoolId} onChangeText={setAccessSchoolId} keyboardType="number-pad" style={[manaStyles.accessInput, { color: colors.text, borderColor: colors.border }]} />
+              <TextInput accessibilityLabel="Reason for access" placeholder="Reason for access (optional)" placeholderTextColor={colors.textMuted} value={accessReason} onChangeText={setAccessReason} multiline style={[manaStyles.accessInput, { color: colors.text, borderColor: colors.border }]} />
+              <Pressable accessibilityRole="button" disabled={requestingAccess} onPress={handleRequestAccess} style={manaStyles.submit}>
+                {requestingAccess ? <ActivityIndicator color={palette.cream} /> : <Text style={manaStyles.submitLabel}>Request access</Text>}
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => setShowAccessModal(false)} style={manaStyles.inlineLink}>
+                <Text style={[manaStyles.linkLabel, { color: colors.navIconActive }]}>{t('common.cancel', 'Cancel')}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </Modal>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <View style={styles.root}>
@@ -362,7 +573,7 @@ const UnifiedLoginScreen: React.FC = () => {
               <View style={styles.topBar}>
                 {/* Left — Te / En */}
                 <LanguageToggle
-                  language={isTeluguLang ? 'te' : 'en'}
+                  language={isLocalLang ? LOCAL_LANGUAGE : 'en'}
                   onLanguageChange={setLanguage}
                   darkBackground={C.isDark}
                   trackColor={C.isDark ? 'rgba(116,101,184,0.24)' : 'rgba(124,107,184,0.12)'}
@@ -1160,4 +1371,65 @@ const getStyles = (C: ReturnType<typeof useLoginTheme>) => StyleSheet.create({
   modalFooter: { flexDirection: 'row', alignItems: 'center' },
   cancelBtn: { flex: 1, paddingVertical: 16, borderRadius: 16, backgroundColor: C.surfaceAlt, alignItems: 'center', marginRight: 12 },
   cancelBtnText: { color: C.inkSoft, fontSize: 15, fontWeight: '600' },
+});
+
+const manaStyles = StyleSheet.create({
+  safe: { flex: 1 },
+  scroll: { flexGrow: 1 },
+  page: { alignSelf: 'center', width: '100%', maxWidth: 520, paddingHorizontal: 16, paddingBottom: 24 },
+  widePage: { maxWidth: 1140, paddingHorizontal: 36, paddingTop: 10 },
+  loadingScreen: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  workspace: { marginTop: 24 },
+  workspaceCompact: { marginTop: 4 },
+  workspaceWide: { flexDirection: 'row', alignItems: 'stretch', gap: 24, marginTop: 38 },
+  stage: { flex: 1, minHeight: 530, backgroundColor: palette.navy, borderRadius: 32, borderTopRightRadius: 100, overflow: 'hidden' },
+  stageFrame: { position: 'absolute', top: 12, bottom: 12, left: 12, right: 12, borderWidth: 1, borderColor: '#FFFCF71A', borderRadius: 23, borderTopRightRadius: 90 },
+  stageCopy: { paddingHorizontal: 36, paddingTop: 37, gap: 14 },
+  stageKicker: { color: palette.gold, fontSize: 9, fontWeight: '700', letterSpacing: 1.8 },
+  stageTitle: { color: palette.cream, fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif', fontSize: 44, letterSpacing: -1.2 },
+  stageDescription: { color: '#D7E0E7', fontSize: 14 },
+  stageIllustration: { position: 'absolute', bottom: 0, width: '100%', height: 340 },
+  form: { borderWidth: 1, borderRadius: 28, paddingHorizontal: 24, paddingTop: 26, paddingBottom: 14, overflow: 'hidden', shadowColor: palette.navy, shadowOpacity: 0.05, shadowRadius: 30, shadowOffset: { width: 0, height: 12 } },
+  formCompact: { paddingHorizontal: 18, paddingTop: 18 },
+  formWide: { flex: 1, paddingHorizontal: 36, paddingTop: 32, paddingBottom: 20, borderRadius: 32 },
+  formAccent: { position: 'absolute', top: 0, left: 28, width: 56, height: 3, backgroundColor: palette.brick, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 },
+  formHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  headingCopy: { flex: 1 },
+  eyebrow: { fontSize: 9, letterSpacing: 1.6, fontWeight: '800', marginBottom: 6 },
+  title: { fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif', fontSize: 38, fontWeight: '400', letterSpacing: -1.3 },
+  titleSmall: { fontSize: 32, letterSpacing: -0.7 },
+  formSeal: { width: 54, height: 54, borderRadius: 18, borderWidth: 1, backgroundColor: palette.cream, alignItems: 'center', justifyContent: 'center' },
+  formLogo: { width: 48, height: 48 },
+  subhead: { marginTop: 10, marginBottom: 17, lineHeight: 21, fontSize: 13 },
+  fields: { gap: 14, marginTop: 2 },
+  field: { gap: 5 },
+  fieldLabel: { fontSize: 12, fontWeight: '700' },
+  fieldInput: { minHeight: 51, borderWidth: 1, borderRadius: 14, paddingLeft: 13, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  input: { flex: 1, minWidth: 0, minHeight: 48, fontSize: 16, paddingRight: 9 },
+  inlineLink: { minHeight: 32, justifyContent: 'center' },
+  helpLink: { minHeight: 44, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  linkLabel: { fontSize: 12, fontWeight: '800' },
+  iconButton: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  error: { fontSize: 12 },
+  formError: { marginTop: 9, borderRadius: 9, padding: 10, fontSize: 13, lineHeight: 18 },
+  submit: { minHeight: 58, marginTop: 20, borderRadius: 16, paddingLeft: 22, paddingRight: 10, backgroundColor: palette.deepRed, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 13 },
+  submitArrow: { position: 'absolute', right: 10, width: 36, height: 36, borderRadius: 11, backgroundColor: '#FFFFFF14', alignItems: 'center', justifyContent: 'center' },
+  submitLabel: { color: palette.cream, fontSize: 17, fontWeight: '700' },
+  dimmed: { opacity: 0.74 },
+  qr: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18, paddingVertical: 12, borderTopWidth: 1 },
+  qrIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, marginTop: 28, marginBottom: 10 },
+  footerLine: { width: 24, height: 1 },
+  footerText: { fontSize: 9, letterSpacing: 1.6, fontWeight: '600' },
+  qrDetail: { fontSize: 12, lineHeight: 17, marginTop: 2 },
+  saved: { padding: 10, borderWidth: 1, borderRadius: 14, gap: 5 },
+  savedRow: { flexDirection: 'row', alignItems: 'center' },
+  account: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 46 },
+  accountName: { flex: 1, minWidth: 0 },
+  avatar: { height: 33, width: 33, borderRadius: 17 },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  scrim: { flex: 1, padding: 20, backgroundColor: '#111C2DA8', justifyContent: 'center' },
+  accessCard: { width: '100%', maxWidth: 440, alignSelf: 'center', borderRadius: 23, padding: 20, gap: 10 },
+  accessTitle: { fontSize: 23, fontWeight: '800' },
+  accessInput: { minHeight: 48, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, fontSize: 16 },
 });

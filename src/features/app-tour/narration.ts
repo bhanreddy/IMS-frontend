@@ -9,7 +9,7 @@ const manifest = rawManifest as AudioManifest;
 // Load only when needed: older native binaries can still use device speech.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const loadPremiumAudio = () => require('expo-audio') as typeof import('expo-audio');
-export const voices = { en: 'en-IN-Chirp3-HD-Achernar', te: 'te-IN-Chirp3-HD-Achernar' };
+export const voices = { kn: 'kn-IN-device', en: 'en-IN-Chirp3-HD-Achernar', te: 'te-IN-Chirp3-HD-Achernar' };
 export const clipKey = (tour: TourDefinition, step: TourStep, locale: TourLocale, index: number) => `${step.audioSource?.tourId ?? tour.id}:${step.audioSource?.version ?? tour.version}:${step.audioSource?.stepId ?? step.id}:${locale}:${index}`;
 export const audioHashInput = (text: string, locale: TourLocale, narrationVersion: number) => JSON.stringify([text, `${locale}-IN`, voices[locale], narrationVersion]);
 type Snapshot = { status: 'idle' | 'loading' | 'speaking' | 'paused' | 'unavailable' | 'done'; sentence: number };
@@ -82,7 +82,7 @@ async function device(text: string, locale: TourLocale, rate: number, token: num
     const finish = (ok: boolean) => { if (settled) return; settled = true; clearTimeout(timer); if (pendingCancel === cancel) pendingCancel = null; resolve(ok); };
     const cancel = () => finish(false); pendingCancel = cancel;
     try {
-      Speech.speak(text, { language: `${locale}-IN`, voice: voice.identifier, rate: rate * (locale === 'te' ? 0.88 : 0.92),
+      Speech.speak(text, { language: `${locale}-IN`, voice: voice.identifier, rate: rate * (locale !== 'en' ? 0.88 : 0.92),
         onStart: () => { if (token === generation) publish('speaking'); }, onDone: () => finish(true), onStopped: () => finish(false), onError: () => finish(false) });
     } catch { finish(false); }
   });
@@ -97,10 +97,11 @@ async function play(tour: TourDefinition, step: TourStep, locale: TourLocale, ra
   try { await loadPremiumAudio().setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: false, allowsRecording: false, interruptionMode: 'duckOthers' }); } catch { /* device speech remains available */ }
   await Speech.stop().catch(() => undefined);
   if (!owns() || token !== generation) return;
-  for (let index = from; index < step.narration[locale].length; index++) {
+  const sentences = step.narration[locale] ?? step.narration.en;
+  for (let index = from; index < sentences.length; index++) {
     if (token !== generation || !owns()) return;
     publish('loading', index);
-    const text = step.narration[locale][index];
+    const text = sentences[index];
     const expectedHash = await digestStringAsync(CryptoDigestAlgorithm.SHA256, audioHashInput(text, locale, step.audioSource?.narrationVersion ?? tour.narrationVersion));
     if (token !== generation || !owns()) return;
     const clip = manifest.clips[clipKey(tour, step, locale, index)];

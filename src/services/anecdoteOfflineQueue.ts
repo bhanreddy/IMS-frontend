@@ -1,3 +1,4 @@
+import { offlineKey, captureOfflineOwner } from './offlineScope';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import * as Crypto from 'expo-crypto';
@@ -17,10 +18,9 @@ export interface AnecdoteQueueItem {
   createdAt: number;
 }
 
-const PREFIX = `anecdote_queue_${SCHOOL_ID}_`;
 
 export function queueKey(teacherId: string): string {
-  return `${PREFIX}${teacherId}`;
+  return offlineKey(`anecdote_queue_${SCHOOL_ID}_${teacherId}`);
 }
 
 export function newAnecdoteClientId(): string {
@@ -76,8 +76,10 @@ export async function enqueueAnecdote(
     createdAt: Date.now(),
   };
 
+  const verifyOwner = captureOfflineOwner();
   const existing = await readQueue(teacherId);
   const next = [item, ...existing.filter((row) => row.id !== item.id)];
+  verifyOwner();
   await writeQueue(teacherId, next);
   return item;
 }
@@ -89,6 +91,7 @@ export async function flushAnecdoteQueue(teacherId: string): Promise<{
   flushed: number;
   remaining: number;
 }> {
+  const verifyOwner = captureOfflineOwner();
   const net = await NetInfo.fetch();
   const online = Boolean(net.isConnected && net.isInternetReachable !== false);
   if (!online) {
@@ -101,6 +104,7 @@ export async function flushAnecdoteQueue(teacherId: string): Promise<{
   const next: AnecdoteQueueItem[] = [];
 
   for (const item of items) {
+    verifyOwner();
     if (item.status === 'synced') continue;
 
     try {
@@ -118,6 +122,7 @@ export async function flushAnecdoteQueue(teacherId: string): Promise<{
   }
 
   // Retain unsynced items
+  verifyOwner();
   await writeQueue(teacherId, next);
   return { flushed, remaining: next.length };
 }

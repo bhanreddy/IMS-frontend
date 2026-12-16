@@ -1,3 +1,6 @@
+import { useTranslation } from 'react-i18next';
+import { regionalText } from '../../src/config/regionalText';
+import AdmissionSchoolGate from '../../src/components/admission/AdmissionSchoolGate';
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -18,6 +21,14 @@ import { admissionService, type PublicFormConfigResponse, type DuplicateCheckRes
 import { showAlert } from '../../src/components/CustomAlert';
 
 export default function AdmissionEnquiryScreen() {
+  return <AdmissionSchoolGate>{(schoolId, config) =>
+    <AdmissionForm schoolId={schoolId} config={config} />
+  }</AdmissionSchoolGate>;
+}
+
+function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: PublicFormConfigResponse }) {
+  const { i18n } = useTranslation();
+  const label = (text: string) => regionalText(text, i18n.language);
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -49,7 +60,7 @@ export default function AdmissionEnquiryScreen() {
   const loadConfig = async () => {
     try {
       setLoading(true);
-      const data = await admissionService.getPublicFormConfig();
+      const data = config ?? await admissionService.getPublicFormConfig(schoolId);
       setFormConfig(data);
       if (data.classes?.length > 0) {
         setSelectedClassId(data.classes[0].id);
@@ -57,8 +68,8 @@ export default function AdmissionEnquiryScreen() {
     } catch (err: any) {
       showAlert({
         type: 'error',
-        title: 'Error',
-        message: err?.message || 'Failed to load school admission configuration.',
+        title: label('Error'),
+        message: err?.message || label('Failed to load school admission configuration.'),
       });
     } finally {
       setLoading(false);
@@ -71,7 +82,7 @@ export default function AdmissionEnquiryScreen() {
         const check = await admissionService.checkDuplicate({
           phone,
           studentFirstName: studentName,
-        });
+        }, schoolId);
         if (check.isPotentialDuplicate) {
           setDuplicateModal(check);
         }
@@ -85,8 +96,8 @@ export default function AdmissionEnquiryScreen() {
     if (!parentName.trim() || !studentName.trim() || !phone.trim()) {
       showAlert({
         type: 'warning',
-        title: 'Required Fields',
-        message: 'Please provide parent name, student name, and mobile number.',
+        title: label('Required Fields'),
+        message: label('Please provide parent name, student name, and mobile number.'),
       });
       return;
     }
@@ -104,7 +115,7 @@ export default function AdmissionEnquiryScreen() {
         notes,
         create_applicant_account: true,
         force_new: Boolean(duplicateModal),
-      });
+      }, schoolId);
 
       if (res.isPotentialDuplicate && res.duplicates) {
         setDuplicateModal(res.duplicates);
@@ -120,16 +131,16 @@ export default function AdmissionEnquiryScreen() {
       } else {
         showAlert({
           type: 'success',
-          title: 'Enquiry Received',
-          message: 'Thank you! The school admission desk will reach out to you shortly.',
+          title: label('Enquiry Received'),
+          message: label('Thank you! The school admission desk will reach out to you shortly.'),
         });
         resetForm();
       }
     } catch (err: any) {
       showAlert({
         type: 'error',
-        title: 'Submission Failed',
-        message: err?.message || 'Could not submit enquiry. Please try again.',
+        title: label('Submission Failed'),
+        message: err?.message || label('Could not submit enquiry. Please try again.'),
       });
     } finally {
       setSubmitting(false);
@@ -148,7 +159,7 @@ export default function AdmissionEnquiryScreen() {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color="#4F46E5" />
-        <Text style={styles.loadingText}>Loading admission portal...</Text>
+        <Text style={styles.loadingText}>{label("Loading admission portal...")}</Text>
       </View>
     );
   }
@@ -162,15 +173,15 @@ export default function AdmissionEnquiryScreen() {
             <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
               <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => router.push('/admission/login')} style={styles.loginLinkButton}>
-              <Text style={styles.loginLinkText}>Applicant Sign In</Text>
+            <TouchableOpacity onPress={() => router.push({ pathname: '/admission/login', params: schoolId ? { school_id: String(schoolId) } : {} })} style={styles.loginLinkButton}>
+              <Text style={styles.loginLinkText}>{label("Applicant Sign In")}</Text>
               <Ionicons name="log-in-outline" size={18} color="#93C5FD" />
             </TouchableOpacity>
           </View>
           <Text style={styles.schoolName}>{formConfig?.school?.name || 'School Admission'}</Text>
-          <Text style={styles.heroTitle}>Admission Enquiry & Registration</Text>
+          <Text style={styles.heroTitle}>{label("Admission Enquiry & Registration")}</Text>
           <Text style={styles.heroSubtitle}>
-            Academic Session {formConfig?.academicYear?.name || '2026–27'} • Start your seamless digital application
+            {label('Academic Session')} {formConfig?.academicYear?.name || '2026–27'} • {label('Start your seamless digital application')}
           </Text>
         </LinearGradient>
 
@@ -179,22 +190,22 @@ export default function AdmissionEnquiryScreen() {
           <View style={styles.duplicateBanner}>
             <Ionicons name="alert-circle" size={24} color="#D97706" />
             <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={styles.duplicateTitle}>Existing Application Detected</Text>
+              <Text style={styles.duplicateTitle}>{label("Existing Application Detected")}</Text>
               <Text style={styles.duplicateDesc}>
-                We found an existing record ({duplicateModal.matches[0]?.applicationNo || 'Active Application'}) matching your phone number.
+                {label('We found an existing record')} ({duplicateModal.matches[0]?.applicationNo || label('Active Application')}) {label('matching your phone number.')}
               </Text>
               <View style={styles.duplicateActions}>
                 <TouchableOpacity
                   style={styles.continueAppBtn}
-                  onPress={() => router.push('/admission/login')}
+                  onPress={() => router.push({ pathname: '/admission/login', params: schoolId ? { school_id: String(schoolId) } : {} })}
                 >
-                  <Text style={styles.continueAppBtnText}>Continue Existing Application</Text>
+                  <Text style={styles.continueAppBtnText}>{label("Continue Existing Application")}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.dismissBtn}
                   onPress={() => setDuplicateModal(null)}
                 >
-                  <Text style={styles.dismissBtnText}>Create New</Text>
+                  <Text style={styles.dismissBtnText}>{label("Create New")}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -203,18 +214,18 @@ export default function AdmissionEnquiryScreen() {
 
         {/* Form Card */}
         <View style={styles.formCard}>
-          <Text style={styles.sectionHeader}>Prospective Student Information</Text>
+          <Text style={styles.sectionHeader}>{label("Prospective Student Information")}</Text>
 
-          <Text style={styles.inputLabel}>Student Full Name *</Text>
+          <Text style={styles.inputLabel}>{label("Student Full Name *")}</Text>
           <TextInput
             style={styles.input}
-            placeholder="e.g. Aarav Sharma"
+            placeholder={label("e.g. Aarav Sharma")}
             placeholderTextColor="#94A3B8"
             value={studentName}
             onChangeText={setStudentName}
           />
 
-          <Text style={styles.inputLabel}>Applying for Grade / Class *</Text>
+          <Text style={styles.inputLabel}>{label("Applying for Grade / Class *")}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.classPickerScroll}>
             {formConfig?.classes?.map((c) => {
               const selected = selectedClassId === c.id;
@@ -225,25 +236,25 @@ export default function AdmissionEnquiryScreen() {
                   onPress={() => setSelectedClassId(c.id)}
                 >
                   <Text style={[styles.classChipText, selected && styles.classChipTextSelected]}>
-                    Class {c.name}
+                    {label('Class')} {c.name}
                   </Text>
                 </TouchableOpacity>
               );
             })}
           </ScrollView>
 
-          <Text style={[styles.sectionHeader, { marginTop: 24 }]}>Parent / Guardian Details</Text>
+          <Text style={[styles.sectionHeader, { marginTop: 24 }]}>{label("Parent / Guardian Details")}</Text>
 
-          <Text style={styles.inputLabel}>Parent / Guardian Name *</Text>
+          <Text style={styles.inputLabel}>{label("Parent / Guardian Name *")}</Text>
           <TextInput
             style={styles.input}
-            placeholder="e.g. Rajesh Sharma"
+            placeholder={label("e.g. Rajesh Sharma")}
             placeholderTextColor="#94A3B8"
             value={parentName}
             onChangeText={setParentName}
           />
 
-          <Text style={styles.inputLabel}>Contact Mobile Number *</Text>
+          <Text style={styles.inputLabel}>{label("Contact Mobile Number *")}</Text>
           <TextInput
             style={styles.input}
             placeholder="10-digit mobile number"
@@ -254,10 +265,10 @@ export default function AdmissionEnquiryScreen() {
             onBlur={handlePhoneBlur}
           />
 
-          <Text style={styles.inputLabel}>Email Address (Optional)</Text>
+          <Text style={styles.inputLabel}>{label("Email Address (Optional)")}</Text>
           <TextInput
             style={styles.input}
-            placeholder="parent@example.com"
+            placeholder={label("parent@example.com")}
             placeholderTextColor="#94A3B8"
             keyboardType="email-address"
             autoCapitalize="none"
@@ -265,7 +276,7 @@ export default function AdmissionEnquiryScreen() {
             onChangeText={setEmail}
           />
 
-          <Text style={styles.inputLabel}>How did you hear about us?</Text>
+          <Text style={styles.inputLabel}>{label("How did you hear about us?")}</Text>
           <View style={styles.sourceGrid}>
             {['Website', 'Word of Mouth', 'Referral', 'Social Media', 'Walk-in'].map((src) => {
               const selected = source === src;
@@ -276,17 +287,17 @@ export default function AdmissionEnquiryScreen() {
                   onPress={() => setSource(src)}
                 >
                   <Text style={[styles.sourceChipText, selected && styles.sourceChipTextSelected]}>
-                    {src}
+                    {label(src)}
                   </Text>
                 </TouchableOpacity>
               );
             })}
           </View>
 
-          <Text style={styles.inputLabel}>Questions or Remarks</Text>
+          <Text style={styles.inputLabel}>{label("Questions or Remarks")}</Text>
           <TextInput
             style={[styles.input, styles.textArea]}
-            placeholder="Any specific academic questions, transportation queries, or medical notes..."
+            placeholder={label("Any specific academic questions, transportation queries, or medical notes...")}
             placeholderTextColor="#94A3B8"
             multiline
             numberOfLines={3}
@@ -303,7 +314,7 @@ export default function AdmissionEnquiryScreen() {
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <>
-                <Text style={styles.submitButtonText}>Submit Admission Enquiry</Text>
+                <Text style={styles.submitButtonText}>{label("Submit Admission Enquiry")}</Text>
                 <Ionicons name="arrow-forward" size={20} color="#FFFFFF" style={{ marginLeft: 8 }} />
               </>
             )}
@@ -318,25 +329,25 @@ export default function AdmissionEnquiryScreen() {
             <View style={styles.successIconBubble}>
               <Ionicons name="checkmark-circle" size={54} color="#10B981" />
             </View>
-            <Text style={styles.modalTitle}>Application Registered!</Text>
+            <Text style={styles.modalTitle}>{label("Application Registered!")}</Text>
             <Text style={styles.modalSubtitle}>
-              Your admission account has been created successfully. You can track application progress and submit documents anytime.
+              {label("Your admission account has been created successfully. You can track application progress and submit documents anytime.")}
             </Text>
 
             <View style={styles.credentialBox}>
-              <Text style={styles.credentialLabel}>Application Number:</Text>
+              <Text style={styles.credentialLabel}>{label("Application Number:")}</Text>
               <Text style={styles.credentialValue}>{createdCredentials.applicationNo}</Text>
 
               {createdCredentials.email && (
                 <>
-                  <Text style={[styles.credentialLabel, { marginTop: 8 }]}>Login User / Email:</Text>
+                  <Text style={[styles.credentialLabel, { marginTop: 8 }]}>{label("Login User / Email:")}</Text>
                   <Text style={styles.credentialValue}>{createdCredentials.email}</Text>
                 </>
               )}
 
               {createdCredentials.password && (
                 <>
-                  <Text style={[styles.credentialLabel, { marginTop: 8 }]}>Temporary Password:</Text>
+                  <Text style={[styles.credentialLabel, { marginTop: 8 }]}>{label("Temporary Password:")}</Text>
                   <Text style={styles.credentialValue}>{createdCredentials.password}</Text>
                 </>
               )}
@@ -346,10 +357,10 @@ export default function AdmissionEnquiryScreen() {
               style={styles.modalActionBtn}
               onPress={() => {
                 setCreatedCredentials(null);
-                router.push('/admission/login');
+                router.push({ pathname: '/admission/login', params: schoolId ? { school_id: String(schoolId) } : {} });
               }}
             >
-              <Text style={styles.modalActionBtnText}>Proceed to Admission Dashboard</Text>
+              <Text style={styles.modalActionBtnText}>{label("Proceed to Admission Dashboard")}</Text>
               <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 6 }} />
             </TouchableOpacity>
           </View>

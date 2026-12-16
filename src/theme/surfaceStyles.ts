@@ -1,3 +1,5 @@
+import { MANA_PALETTE as palette } from '../constants/brandPalette';
+import { IS_REGIONAL } from '../config/appVariant';
 import { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import { useFlatSurface } from '../contexts/SurfaceAppearanceContext';
@@ -11,13 +13,13 @@ export const NO_DEPTH = {
 } as const;
 
 export const flatCard = (isDark: boolean, _size?: 'sm' | 'md' | 'lg') => ({
-  backgroundColor: isDark ? '#151D2D' : '#FFFFFF',
-  borderColor: isDark ? '#293449' : '#EAECF2', borderWidth: 1, borderRadius: 16,
+  backgroundColor: IS_REGIONAL ? (isDark ? palette.navy : palette.cream) : (isDark ? '#151D2D' : '#FFFFFF'),
+  borderColor: IS_REGIONAL ? (isDark ? '#3F5069' : '#E5D9D1') : (isDark ? '#293449' : '#EAECF2'), borderWidth: 1, borderRadius: 16,
   ...NO_DEPTH,
 });
 export const flatInset = (isDark: boolean, focused = false) => ({
-  backgroundColor: isDark ? '#1D273A' : '#F8F9FC',
-  borderColor: focused ? '#4F46E5' : isDark ? '#293449' : '#EAECF2', borderWidth: 1,
+  backgroundColor: IS_REGIONAL ? (isDark ? '#21334E' : palette.paper) : (isDark ? '#1D273A' : '#F8F9FC'),
+  borderColor: IS_REGIONAL ? (focused ? palette.brick : isDark ? '#3F5069' : '#E5D9D1') : (focused ? '#4F46E5' : isDark ? '#293449' : '#EAECF2'), borderWidth: 1,
   ...NO_DEPTH,
 });
 

@@ -1,3 +1,5 @@
+import { IS_REGIONAL } from '@/src/config/appVariant';
+import { MANA_PALETTE as palette } from '@/src/constants/brandPalette';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -88,7 +90,7 @@ export default function QrLoginScannerScreen() {
     try {
       const scannedText = extractScannedLoginQrText(scan);
       const parsed = parseSchoolIMSLoginQr(scannedText);
-      if (String(parsed.schoolId) !== String(SCHOOL_ID)) {
+      if (!IS_REGIONAL && String(parsed.schoolId) !== String(SCHOOL_ID)) {
         throw new QrPayloadError('QR_SCHOOL_MISMATCH');
       }
       try {
@@ -190,10 +192,10 @@ export default function QrLoginScannerScreen() {
         <ScrollView contentContainerStyle={styles.permissionContent}>
           <View style={styles.permissionIcon}><Ionicons name="camera-outline" size={38} color="#7C3AED" /></View>
           <Text style={[styles.permissionTitle, isDark && styles.darkText]}>{t('qrLogin.title', 'QR Login')}</Text>
-          <Text style={styles.permissionCopy}>{t('qrLogin.uploadOrScan', 'Upload your login QR from the gallery, or enable the camera to scan it.')}</Text>
+          <Text style={[styles.permissionCopy, isDark && styles.darkText]}>{t('qrLogin.uploadOrScan', 'Upload your login QR from the gallery, or enable the camera to scan it.')}</Text>
           {state === 'error' ? <Text accessibilityRole="alert" style={styles.permissionError}>{error}</Text> : null}
           {uploadButton}
-          <Text style={styles.permissionCopy}>
+          <Text style={[styles.permissionCopy, isDark && styles.darkText]}>
             {permanentlyDenied
               ? t('qrLogin.cameraSettings', 'Enable camera access for SchoolIMS in device settings, then return here.')
               : t('qrLogin.cameraRequired', LOGIN_QR_USER_ERRORS.CAMERA)}
@@ -240,7 +242,7 @@ export default function QrLoginScannerScreen() {
             <Text style={styles.title}>
               {isAddMode
                 ? t('qrLogin.addAccountTitle', 'Scan QR to add this account')
-                : 'Scan your SchoolIMS Login QR'}
+                : 'Scan your school login QR'}
             </Text>
             <Text style={styles.subtitle}>{t('qrLogin.scanOrUpload', 'Scan a school login card or upload its QR image from your gallery')}</Text>
           </View>
@@ -280,7 +282,7 @@ export default function QrLoginScannerScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#080B12' }, overlay: { flex: 1, paddingHorizontal: 22 },
+  root: { flex: 1, backgroundColor: IS_REGIONAL ? palette.navy : '#080B12' }, overlay: { flex: 1, paddingHorizontal: 22 },
   scannerContent: { flexGrow: 1, justifyContent: 'space-between', gap: 22, paddingBottom: 26 },
   scrimTop: { position: 'absolute', top: 0, left: 0, right: 0, height: '29%', backgroundColor: 'rgba(5,7,13,.72)' },
   scrimBottom: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '30%', backgroundColor: 'rgba(5,7,13,.78)' },
@@ -291,7 +293,7 @@ const styles = StyleSheet.create({
   titleBlock: { alignItems: 'center' }, title: { color: '#FFFFFF', fontWeight: '800', fontSize: 23, textAlign: 'center' },
   subtitle: { color: '#CBD5E1', fontSize: 14, lineHeight: 20, marginTop: 8, textAlign: 'center' },
   frame: { alignSelf: 'center', borderRadius: 26, backgroundColor: 'rgba(255,255,255,.04)' },
-  corner: { position: 'absolute', width: 48, height: 48, borderColor: '#C4B5FD' }, topLeft: { left: 0, top: 0, borderLeftWidth: 4, borderTopWidth: 4, borderTopLeftRadius: 18 },
+  corner: { position: 'absolute', width: 48, height: 48, borderColor: IS_REGIONAL ? palette.gold : '#C4B5FD' }, topLeft: { left: 0, top: 0, borderLeftWidth: 4, borderTopWidth: 4, borderTopLeftRadius: 18 },
   topRight: { right: 0, top: 0, borderRightWidth: 4, borderTopWidth: 4, borderTopRightRadius: 18 }, bottomLeft: { left: 0, bottom: 0, borderLeftWidth: 4, borderBottomWidth: 4, borderBottomLeftRadius: 18 },
   bottomRight: { right: 0, bottom: 0, borderRightWidth: 4, borderBottomWidth: 4, borderBottomRightRadius: 18 },
   processing: { ...StyleSheet.absoluteFillObject, borderRadius: 26, backgroundColor: 'rgba(15,23,42,.78)', alignItems: 'center', justifyContent: 'center', gap: 12 }, processingText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14, textAlign: 'center', paddingHorizontal: 12 },
@@ -300,10 +302,10 @@ const styles = StyleSheet.create({
   torchText: { color: '#FFFFFF', fontWeight: '700' }, webHint: { color: '#94A3B8', fontSize: 10, textAlign: 'center' },
   errorCard: { width: '100%', maxWidth: 440, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, backgroundColor: 'rgba(127,29,29,.9)', borderWidth: 1, borderColor: 'rgba(252,165,165,.35)' },
   errorText: { flex: 1, color: '#FEF2F2', fontSize: 12, lineHeight: 17 }, tryAgain: { backgroundColor: '#FFFFFF', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9 }, tryAgainText: { color: '#7F1D1D', fontWeight: '800', fontSize: 11 },
-  permissionPage: { flex: 1, backgroundColor: '#F8FAFC' }, permissionContent: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 28 }, darkPage: { backgroundColor: '#080B12' }, permissionIcon: { width: 76, height: 76, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F3E8FF', marginBottom: 20 },
+  permissionPage: { flex: 1, backgroundColor: '#F8FAFC' }, permissionContent: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 28 }, darkPage: { backgroundColor: IS_REGIONAL ? palette.navy : '#080B12' }, permissionIcon: { width: 76, height: 76, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F3E8FF', marginBottom: 20 },
   permissionTitle: { color: '#0F172A', fontSize: 24, fontWeight: '800' }, darkText: { color: '#F8FAFC' }, permissionCopy: { color: '#64748B', textAlign: 'center', fontSize: 15, lineHeight: 22, maxWidth: 390, marginTop: 10, marginBottom: 24 },
-  primaryButton: { backgroundColor: '#6D28D9', borderRadius: 13, paddingHorizontal: 24, paddingVertical: 14 }, primaryButtonText: { color: '#FFFFFF', fontWeight: '800' }, cancelButton: { padding: 14, marginTop: 4 }, cancelText: { color: '#7C3AED', fontWeight: '700' },
-  uploadButton: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: '#6D28D9', borderRadius: 13, paddingHorizontal: 20, paddingVertical: 14 },
+  primaryButton: { backgroundColor: IS_REGIONAL ? palette.brick : '#6D28D9', borderRadius: 13, paddingHorizontal: 24, paddingVertical: 14 }, primaryButtonText: { color: '#FFFFFF', fontWeight: '800' }, cancelButton: { padding: 14, marginTop: 4 }, cancelText: { color: '#7C3AED', fontWeight: '700' },
+  uploadButton: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: IS_REGIONAL ? palette.brick : '#6D28D9', borderRadius: 13, paddingHorizontal: 20, paddingVertical: 14 },
   uploadButtonText: { flexShrink: 1, textAlign: 'center' },
   disabledButton: { opacity: 0.6 },
   permissionError: { color: '#DC2626', textAlign: 'center', fontSize: 14, lineHeight: 20, marginBottom: 16 },

@@ -302,7 +302,7 @@ test('checked-in account configs cover each school once with unique pinned ident
     assert.equal(config.accounts[account].username, account);
     assert.equal(config.accounts[account].tokenEnv, null);
     assert.equal(config.sourceDir, path.dirname(__dirname));
-    const schools = config.schools.filter(s => s.account === account);
+    const schools = config.schools.filter(s => s.account === account && !s.explicitOnly);
     assert.deepEqual(schools.map(s => s.key), keys);
     for (const s of schools) {
       assert.equal(s.expected.owner, account);
@@ -312,9 +312,21 @@ test('checked-in account configs cover each school once with unique pinned ident
     }
     all.push(...schools);
   }
+  const dedicated = shared.schools.filter(s => s.explicitOnly);
+  assert.deepEqual(dedicated.map(s => s.key), ['mana', 'namma']);
+  for (const target of dedicated) {
+    assert.equal(target.account, 'bhan_reddy');
+    assert.equal(target.profile, 'production');
+    assert.equal(target.expected.schoolId, undefined);
+    assert.equal(target.expected.androidPackage, 'com.nexsyrus.' + target.key + 'school');
+  }
+  all.push(...dedicated);
   assert.equal(all.length, shared.schools.length);
   for (const field of ['key', 'folder', 'repo']) assert.equal(new Set(all.map(s => s[field])).size, all.length);
-  for (const field of ['projectId', 'androidPackage', 'schoolId']) assert.equal(new Set(all.map(s => s.expected[field])).size, all.length);
+  for (const field of ['projectId', 'androidPackage', 'schoolId']) {
+    const values = all.map(s => s.expected[field]).filter(v => v != null);
+    assert.equal(new Set(values).size, values.length);
+  }
 });
 test('Git-only pushes school files without EAS, npm or prebuild and resume remains Git-only', t => {
   const f = fixture(t);
@@ -365,4 +377,201 @@ test('full release entry point rejects Git-only flag before touching source or r
   assert.match(result.stderr, /always runs the full workflow/);
   assert.equal(fs.existsSync(path.join(f.root, 'runs')), false);
   assert.equal(fs.existsSync(f.env.MOCK_BUILD_CALLS), false);
+});
+
+const manaId = '91df336a-4ab2-4c27-b816-02c1995f7462';
+function regionalFixture(t, key = 'mana') {
+  const isNamma = key === 'namma';
+  const name = isNamma ? 'Namma School' : 'Mana School';
+  const f = fixture(t);
+  const { source, root, config, env } = f;
+  const target = structuredClone(loadConfig(path.join(__dirname, 'school-release.config.json')).schools.find(s => s.key === key));
+  target.expected.projectId = null;
+  config.accounts.bhan_reddy = { username: 'bhan_reddy', tokenEnv: 'RELEASE_TEST_TOKEN' };
+  config.schools.push(target);
+  const folder = path.join(config.ssdRoot, target.folder);
+  const app = { expo: { name, owner: 'bhan_reddy', scheme: key + 'school', slug: key + '-school',
+    version: '1.0.0', android: { package: target.expected.androidPackage }, ios: { bundleIdentifier: target.expected.androidPackage }, extra: {} } };
+  const palette = Object.fromEntries('brick deepRed navy cream paper gold peach mint'.split(' ').map(k => [k,'#abc123']));
+  for (const {from} of target.overlays) {
+    if (from === 'Locale' || from === 'assets/sounds') continue;
+    if (from.endsWith('.png')) {
+      const file = path.join(folder, from);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, Buffer.from('89504e470d0a1a0a', 'hex'));
+    } else write(path.join(folder, from), '{}');
+  }
+  write(path.join(folder, 'app.json'), app);
+  write(path.join(folder, 'constants/brand.json'), { mode: key, name, localName: 'ನಮ್ಮ ಶಾಲೆ', defaultLanguage: 'kn', tagline: 'From Nexsyrus', palette });
+  write(path.join(folder, 'eas.json'), { cli: { appVersionSource: 'remote' },
+    build: { production: { distribution: 'store', android: { buildType: 'app-bundle' }, autoIncrement: true } } });
+  write(path.join(folder, '.env'), 'EXPO_PUBLIC_API_URL=https://api.test\nEXPO_PUBLIC_SUPABASE_URL=https://example.test\nEXPO_PUBLIC_SUPABASE_ANON_KEY=public-client-test\n');
+  write(path.join(source, 'package.json'), { name: 'base', version: '1.0.0', scripts: { 'push:example': 'example' } });
+  write(path.join(source, 'package-lock.json'), { packages: { '': {} } });
+  write(path.join(source, 'scripts/MANA-README.md'), 'Mana');
+  write(path.join(source, 'src/constants/school.ts'), 'shared runtime');
+  write(path.join(source, 'app/admin/privacy.tsx'), 'shared privacy');
+  write(path.join(source, 'query.js'), 'do not copy');
+  write(path.join(source, 'src/config/manaSchoolConfig.ts'), 'export {};');
+  write(path.join(source, 'scratch/check.js'), 'do not copy');
+  write(path.join(source, 'GoogleService-Info.plist'), 'another app');
+  for (const lang of ['en', 'te']) write(path.join(source, 'src/Locale/' + lang + '.json'), { manaEntry: {}, qrLogin: {}, driver_ui: {} });
+  if (isNamma) {
+    const localized = { manaEntry: { signIn: 'ಲಾಗಿನ್', greeting: 'ನಮಸ್ಕಾರ {{name}}' }, qrLogin: {}, driver_ui: {} };
+    write(path.join(source, 'src/Locale/en.json'), { ...localized, manaEntry: { signIn: 'Login', greeting: 'Hello {{name}}' } });
+    write(path.join(folder, 'Locale/kn.json'), localized);
+    write(path.join(folder, 'Locale/en-overrides.json'), { regional: { appName: name } });
+    write(path.join(folder, 'Locale/extras.json'), { diary: 'ಮನೆಕೆಲಸ' });
+    write(path.join(folder, 'Locale/notifications.json'), { UPDATE: 'ಮಾಹಿತಿ' });
+    write(path.join(source, 'src/services/notificationTranslations.ts'), '  UPDATE: {}');
+    write(path.join(folder, 'Locale/tours/kn.json'), { Guide: 'ಮಾರ್ಗದರ್ಶಿ' });
+    for (const catalog of ['catalog', 'extended-catalog', 'categories']) {
+      write(path.join(source, 'src/features/app-tour/content', catalog + '.json'), { en: 'Guide', te: 'Guide' });
+    }
+    for (const alert of ['attendance_absent_alert','busconfirmation','diary_alert','voice_alert','emergency','fee_reminder','bus_present']) {
+      const file = 'assets/sounds/' + alert + '.wav';
+      write(path.join(source, file), 'original');
+      write(path.join(folder, file), 'RIFF0000WAVE' + '0'.repeat(64));
+    }
+    write(path.join(folder, 'google-services.json'), { project_info: { project_id: 'testapp-7dd9e', project_number: '123' },
+      client: [{ client_info: { mobilesdk_app_id: '1:123:android:example', android_client_info: { package_name: target.expected.androidPackage } },
+        api_key: [{ current_key: 'fixture' }] }] });
+  }
+  write(f.configFile, config);
+  const remote = path.join(root, 'empty.git');
+  run('git', ['init', '--bare', '-b', 'main', remote]);
+  const bin = path.join(root, 'bin');
+  const realGit = run('which', ['git']);
+  write(path.join(bin, 'git'), `#!/usr/bin/env node
+const { spawnSync } = require('node:child_process');
+const repo = ${JSON.stringify(target.repo)};
+const args = process.argv.slice(2).map(a => a === repo ? ${JSON.stringify(remote)} : a);
+if (args.includes('get-url')) { console.log(repo); process.exit(0); }
+if (args.some(a => a.startsWith('https:'))) process.exit(2);
+process.exit(spawnSync(${JSON.stringify(realGit)},args,{stdio:'inherit'}).status ?? 1);
+`, true);
+  write(path.join(bin, 'gh'), `#!/usr/bin/env node
+console.log(JSON.stringify({ nameWithOwner: ${JSON.stringify(target.repo.slice('https://github.com/'.length, -4))}, isPrivate: !process.env.MOCK_PUBLIC }));
+`, true);
+  write(path.join(source, 'node_modules/.bin/eas'), `#!/usr/bin/env node
+const fs=require('node:fs');
+switch(process.argv[2]){
+ case 'whoami': console.log('bhan_reddy');break;
+ case 'init': {
+   const app = JSON.parse(fs.readFileSync('app.json'));
+   app.expo.extra = {eas:{projectId:'${manaId}'}};
+   fs.writeFileSync('app.json',JSON.stringify(app));break;
+ }
+ case 'project:info': console.log('fullName @bhan_reddy/${key}-school ID ${manaId}');break;
+ case 'env:create': break;
+ case 'env:list': console.log('EXPO_PUBLIC_API_URL EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON_KEY ${key.toUpperCase()}_ANDROID_GOOGLE_SERVICES_FILE'); break;
+ case 'build':
+   if(!fs.existsSync(process.env.${key.toUpperCase()}_ANDROID_GOOGLE_SERVICES_FILE)) process.exit(3);
+   fs.appendFileSync(process.env.MOCK_BUILD_CALLS,'submitted');
+   console.log(JSON.stringify([{id:'build-id',platform:'ANDROID',project:{id:'${manaId}'},status:'IN_QUEUE'}]));break;
+ default: process.exit(2);
+}
+`,true);
+  const invoke = (entry, args = [], extra = {}) => spawnSync(process.execPath,
+    [entry, '--config', f.configFile, '--schools', key, ...args], { encoding: 'utf8', env: { ...env, ...extra } });
+  return { ...f, remote, folder, app, target, invoke };
+}
+
+test('Mana is explicit only and accepts no school pin or inherited Firebase client', t => {
+  const f = regionalFixture(t);
+  const batch = run(process.execPath, [runner, '--config', f.configFile], { env: f.env });
+  assert.doesNotMatch(batch, /mana:/);
+  assert.equal(f.invoke(githubRunner).status, 0);
+  const blocked = f.invoke(fullRunner, ['--execute']);
+  assert.equal(blocked.status, 1);
+  assert.match(blocked.stderr, /EAS project not linked.*Missing Mana Android/);
+  assert(!fs.existsSync(f.config.outputRoot));
+  fs.appendFileSync(path.join(f.folder, '.env'), 'EXPO_PUBLIC_SCHOOL_ID=17\n');
+  assert.match(f.invoke(githubRunner).stderr, /Fixed school variables/);
+});
+
+test('Mana verifies privacy, initializes empty main and preserves history without keeping local copies', t => {
+  const f = regionalFixture(t);
+  const refused = f.invoke(githubRunner, ['--execute'], { MOCK_PUBLIC: '1' });
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /public or different/);
+  assert.equal(run('git', ['--git-dir', f.remote, 'ls-remote', f.remote]), '');
+  const changed = f.invoke(githubRunner, ['--execute'], { MANA_EXPECTED_TREE: '0000000000000000000000000000000000000000' });
+  assert.equal(changed.status, 1);
+  assert.match(changed.stderr, /changed after verification/);
+  assert.equal(run('git', ['--git-dir', f.remote, 'ls-remote', f.remote]), '');
+  for (const value of ['first','second']) {
+    write(path.join(f.source, 'app/admin/whatsapp.tsx'), value);
+    const pushed = f.invoke(githubRunner, ['--execute']);
+    assert.equal(pushed.status, 0, pushed.stderr);
+    const dir = pushed.stdout.match(/Release run: (.*)/)[1];
+    assert(!fs.existsSync(path.join(dir, 'work/mana')));
+    assert(!fs.existsSync(path.join(dir, 'source')));
+    assert(!fs.existsSync(path.join(dir, 'overlays/mana')));
+    assert.match(run(process.execPath, [githubRunner, '--resume', dir, '--execute'], {env: f.env}), /already complete/);
+  }
+  const remote = (...args) => run('git', ['--git-dir', f.remote, ...args]);
+  assert.equal(remote('rev-list', '--count', 'main'), '2');
+  assert.equal(remote('show', 'main:app/admin/whatsapp.tsx'), 'second');
+  assert.equal(remote('show', 'main:app/admin/privacy.tsx'), 'shared privacy');
+  assert.equal(remote('show', 'main:src/constants/school.ts'), 'shared runtime');
+  assert.equal(JSON.parse(remote('show','main:app.json')).expo.version,'5.1.9');
+  assert.doesNotMatch(remote('ls-tree','-r','--name-only','main'), /query\.js|scratch\/|google-services|GoogleService|\.env/);
+  assert.doesNotMatch(remote('show','main:eas.json'), /public-client-test/);
+  assert(!fs.existsSync(f.env.MOCK_BUILD_CALLS));
+});
+
+test('Mana setup links only the SSD project and a production build requires the matching registration', t => {
+  const f = regionalFixture(t);
+  const original = fs.readFileSync(path.join(f.source,'app.json'),'utf8');
+  const setupFile = path.join(__dirname,'setup-mana-eas.cjs');
+  run(process.execPath, ['-e', 'require(process.argv[1]).setup(["--execute"],process.argv[2])', setupFile, f.configFile], { env: f.env });
+  assert.equal(fs.readFileSync(path.join(f.source,'app.json'),'utf8'),original);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(f.folder,'app.json'))).expo.extra.eas.projectId,manaId);
+  assert.equal(loadConfig(f.configFile).schools[1].expected.projectId,manaId);
+  const registration = pkg => write(path.join(f.folder,'google-services.json'), {
+    project_info: {project_id: 'testapp-7dd9e'}, client: [{client_info: {android_client_info: {package_name: pkg}}}] });
+  registration('com.other');
+  assert.match(f.invoke(fullRunner).stderr, /own com.nexsyrus.manaschool/);
+  registration(f.target.expected.androidPackage);
+  const result = f.invoke(fullRunner,['--execute']);
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(fs.readFileSync(f.env.MOCK_BUILD_CALLS,'utf8'),'submitted');
+  assert.doesNotMatch(run('git',['--git-dir', f.remote,'ls-tree','-r','--name-only','main']), /google-services|secrets/);
+});
+
+test('Namma requires a complete language pack and its own registration before publishing', t => {
+  const f = regionalFixture(t, 'namma');
+  const args = ['--execute'];
+  assert.equal(f.invoke(githubRunner).status, 0);
+  assert.match(f.invoke(fullRunner, args).stderr, /EAS project not linked/);
+  assert.match(f.invoke(githubRunner, args, { MOCK_PUBLIC: '1' }).stderr, /public or different/);
+  const file = path.join(f.folder, 'Locale/kn.json');
+  const valid = fs.readFileSync(file, 'utf8');
+  write(file, valid.replace('{{name}}', '{{other}}'));
+  assert.match(f.invoke(githubRunner).stderr, /placeholders differ/);
+  write(file, valid);
+  const firebase = path.join(f.folder, 'google-services.json');
+  write(firebase, fs.readFileSync(firebase, 'utf8').replace('nammaschool', 'manaschool'));
+  assert.match(f.invoke(githubRunner).stderr, /com.nexsyrus.nammaschool/);
+  assert.equal(run('git', ['--git-dir', f.remote, 'ls-remote', f.remote]), '');
+});
+
+test('Namma publishes the Kannada app privately and links only its own Expo project', t => {
+  const f = regionalFixture(t, 'namma');
+  const git = (...args) => run('git', ['--git-dir', f.remote, ...args]);
+  const pushed = f.invoke(githubRunner, ['--execute']);
+  assert.equal(pushed.status, 0, pushed.stderr);
+  assert(!fs.existsSync(path.join(pushed.stdout.match(/Release run: (.*)/)[1], 'work/namma')));
+  assert.equal(JSON.parse(git('show','main:app.json')).expo.android.package, 'com.nexsyrus.nammaschool');
+  assert.equal(JSON.parse(git('show','main:src/Locale/regional.json')).notifications.UPDATE, 'ಮಾಹಿತಿ');
+  assert.match(git('show','main:src/Locale/kn.json'), /ಲಾಗಿನ್/);
+  assert.doesNotMatch(git('ls-tree','-r','--name-only','main'), /google-services|secrets|query\.js|\.env/);
+  assert(!fs.existsSync(f.env.MOCK_BUILD_CALLS));
+  run(process.execPath, ['-e', 'require(process.argv[1]).setup(["--execute"],process.argv[2],"namma")',
+    path.join(__dirname,'setup-mana-eas.cjs'), f.configFile], { env: f.env });
+  const build = f.invoke(fullRunner, ['--execute']);
+  assert.equal(build.status, 0, build.stderr);
+  assert.equal(fs.readFileSync(f.env.MOCK_BUILD_CALLS,'utf8'),'submitted');
+  assert.equal(git('rev-list','--count','main'), '2');
 });

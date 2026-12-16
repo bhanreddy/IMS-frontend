@@ -1,3 +1,4 @@
+import { APP_LABEL } from '@/src/config/appVariant';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -87,14 +88,14 @@ function cardMarkup(credential: IssuedLoginQr, qrSvg: string, large = false, car
     ? 'Keep this QR private. Anyone with this card can sign in as this account.'
     : 'Keep this QR private. Anyone with this card can sign in as this student.';
   return `<article class="qr-card${large ? ' single-card' : ''}">
-    <div class="card-brand"><span>SchoolIMS</span><span class="private-label">PRIVATE</span></div>
+    <div class="card-brand"><span>${APP_LABEL}</span><span class="private-label">PRIVATE</span></div>
     <div class="card-body">
       <div class="qr-box">${qrSvg}</div>
       <div class="student-copy">
         <h2>${escapeHtml(student.name)}</h2>
         <p class="class-line">${detail}</p>
         ${idLine}
-        <p class="instruction">Open SchoolIMS, then scan to sign in</p>
+        <p class="instruction">Open ${APP_LABEL}, then scan to sign in</p>
         <p class="privacy">${privacy}</p>
       </div>
     </div>
@@ -125,7 +126,7 @@ export function buildStudentQrPdfHtmlFromSvgs(
         <div class="header-meta"><strong>${sheetMeta}</strong>${options.academicYear ? `<span>${escapeHtml(options.academicYear)}</span>` : ''}<span>Generated ${escapeHtml(dateLabel(generated))}</span></div>
       </header>
       <main class="card-grid">${cards}</main>
-      <footer>SchoolIMS secure credential cards - Page ${pages.length + 1}</footer>
+      <footer>${APP_LABEL} secure credential cards - Page ${pages.length + 1}</footer>
     </section>`);
   }
 

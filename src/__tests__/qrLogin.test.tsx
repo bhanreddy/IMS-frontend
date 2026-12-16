@@ -1,3 +1,4 @@
+jest.mock('../config/brand.json', () => ({ mode: 'fixed' }));
 /* eslint-disable @typescript-eslint/no-require-imports */
 import React from 'react';
 import { Text } from 'react-native';

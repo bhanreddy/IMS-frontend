@@ -1,3 +1,4 @@
+import { dateLocale as indiaLocale } from '@/src/config/appVariant';
 import React from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, Platform, Linking, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -30,7 +31,7 @@ export const EventDetailModal: React.FC<Props> = ({
   const router = useRouter();
   const { theme, isDark } = useTheme();
   const { t, i18n } = useTranslation();
-  const locale = i18n.language?.startsWith('te') ? 'te-IN' : 'en-IN';
+  const locale = indiaLocale(i18n.language);
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const compact = width < 640;

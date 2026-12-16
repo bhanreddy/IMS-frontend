@@ -1,10 +1,11 @@
+import { IS_REGIONAL, APP_LABEL } from '../config/appVariant';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import * as SecureStore from 'expo-secure-store';
 import type { Session } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 import { showAlert } from '../components/CustomAlert';
-import { API_URL, SCHOOL_ID } from '../constants/school';
+import { API_URL, getSchoolScope } from '../constants/school';
 import { supabase } from './supabaseConfig';
 import { getOrCreateDeviceId } from './deviceId';
 import { getActiveContextId } from './activeContextStore';
@@ -39,9 +40,6 @@ export function suppressTransientApiAlerts(ms = 2500) {
 function transientAlertsSuppressed() {
   return Date.now() < suppressTransientAlertsUntil;
 }
-
-/** school_id for all API requests — from build-time env. Never hardcode. */
-const SCHOOL_ID_PARAM = String(SCHOOL_ID);
 
 export const getApiBaseUrl = () => {
   const url = API_URL.trim();
@@ -214,6 +212,9 @@ export class APIError extends Error {
 
 // Generic API request function
 export interface APIOptions extends RequestInit {
+  /** Explicit routing for a school-issued QR or a background task. Null lets the JWT select the school. */
+  schoolId?: number | null;
+  _requestUserId?: string | null;
   transportIdentity?: { authUserId: string; contextId: string | null };
   silent?: boolean;
   /**
@@ -250,11 +251,10 @@ export function normalizeApiEndpoint(endpoint: string, baseUrl: string = API_BAS
   return path;
 }
 
-function buildGetDedupeKey(endpoint: string, method: string, staffPortalId?: string): string | null {
-  if (method !== 'GET') return null;
-  const sep = endpoint.includes('?') ? '&' : '?';
-  const finalEndpoint = `${endpoint}${sep}school_id=${encodeURIComponent(SCHOOL_ID_PARAM)}`;
-  return `GET:${API_BASE_URL}${finalEndpoint}:staff=${staffPortalId || 'self'}`;
+function appendSchoolId(endpoint: string, schoolId: number | null): string {
+  if (!schoolId) return endpoint;
+  const separator = endpoint.includes('?') ? '&' : '?';
+  return `${endpoint}${separator}school_id=${encodeURIComponent(schoolId)}`;
 }
 
 export async function apiRequest<T>(
@@ -265,12 +265,15 @@ export async function apiRequest<T>(
   const method = (options.method || 'GET').toUpperCase();
   const staffPortalId = options._staffPortalId
     ?? (shouldAttachStaffPortalHeader(endpoint) ? getStaffPortalSession().staffId : undefined);
-  const frozenOptions = staffPortalId && !options._staffPortalId
-    ? { ...options, _staffPortalId: staffPortalId }
-    : options;
+  const scope = getSchoolScope();
+  const schoolId = !IS_REGIONAL || options.schoolId === undefined ? scope.schoolId : options.schoolId;
+  const requestUserId = options._requestUserId === undefined
+    ? (options.omitAuth ? null : options.transportIdentity?.authUserId ?? scope.userId)
+    : options._requestUserId;
+  const frozenOptions = { ...options, _staffPortalId: staffPortalId, schoolId, _requestUserId: requestUserId };
   const retryCount = options._retryCount ?? 0;
-  const baseDedupeKey = !options._isRetry && retryCount === 0
-    ? buildGetDedupeKey(endpoint, method, staffPortalId)
+  const baseDedupeKey = method === 'GET' && !options._isRetry && retryCount === 0
+    ? `GET:${API_BASE_URL}${appendSchoolId(endpoint, schoolId)}:user=${requestUserId ?? 'public'}:staff=${staffPortalId || 'self'}`
     : null;
   const dedupeKey = baseDedupeKey && options.transportIdentity
     ? `${baseDedupeKey}:identity=${JSON.stringify(options.transportIdentity)}`
@@ -303,7 +306,7 @@ async function apiRequestInner<T>(
   endpoint: string,
   options: APIOptions = {})
   : Promise<T> {
-  const { transportIdentity, silent: rawSilent, sendActiveContext, _isRetry, _retryCount = 0, _multipart, timeoutMs = 60000,
+  const { schoolId = null, _requestUserId, transportIdentity, silent: rawSilent, sendActiveContext, _isRetry, _retryCount = 0, _multipart, timeoutMs = 60000,
     _staffPortalId, omitAuth = false, signal, retryRateLimit = true, ...fetchOptions } = options;
   // Suppress blocking error dialogs for transient cross-role failures while an
   // account/portal switch is settling (the request still runs and still throws).
@@ -325,6 +328,12 @@ async function apiRequestInner<T>(
   }
   if (transportIdentity && (session?.user.id !== transportIdentity.authUserId || await getActiveContextId() !== transportIdentity.contextId)) {
     throw new Error('Tracking identity changed');
+  }
+  if (_requestUserId && session?.user?.id && session.user.id !== _requestUserId) {
+    throw new APIError('Account changed during request', 409);
+  }
+  if (IS_REGIONAL && !omitAuth && !_requestUserId && session?.user?.id) {
+    throw new APIError('Account verification is still in progress', 409);
   }
   const token = session?.access_token ?? null;
 
@@ -401,22 +410,16 @@ async function apiRequestInner<T>(
   // Legacy routes carry school_id. Strict contracts already resolve school scope from the session.
   let finalEndpoint = endpoint;
   let finalBody = fetchOptions.body;
-
   const path = endpoint.split('?')[0];
   const tenantFromSession = path.startsWith('/media/') || path.startsWith('/paperforge/') || path === '/intelligence/voice/transcribe';
-  if (!tenantFromSession && (method === 'GET' || method === 'DELETE')) {
-    const sep = endpoint.includes('?') ? '&' : '?';
-    finalEndpoint = `${endpoint}${sep}school_id=${encodeURIComponent(SCHOOL_ID_PARAM)}`;
-  } else if (!tenantFromSession && isMultipart) {
-    const sep = endpoint.includes('?') ? '&' : '?';
-    finalEndpoint = `${endpoint}${sep}school_id=${encodeURIComponent(SCHOOL_ID_PARAM)}`;
-    if (fetchOptions.body instanceof FormData) {
-      fetchOptions.body.append('school_id', SCHOOL_ID_PARAM);
+  if (!tenantFromSession && schoolId && (method === 'GET' || method === 'DELETE' || isMultipart)) {
+    finalEndpoint = appendSchoolId(endpoint, schoolId);
+    if (!IS_REGIONAL && isMultipart && fetchOptions.body instanceof FormData) {
+      fetchOptions.body.append('school_id', String(schoolId));
     }
-    finalBody = fetchOptions.body;
-  } else if (!tenantFromSession && (method === 'POST' || method === 'PUT' || method === 'PATCH')) {
+  } else if (!tenantFromSession && schoolId && (method === 'POST' || method === 'PUT' || method === 'PATCH')) {
     const parsed = fetchOptions.body ? JSON.parse(fetchOptions.body as string) : {};
-    finalBody = JSON.stringify({ school_id: SCHOOL_ID_PARAM, ...parsed });
+    finalBody = JSON.stringify({ ...parsed, school_id: String(schoolId) });
   }
 
   const url = `${API_BASE_URL}${finalEndpoint}`;
@@ -425,6 +428,9 @@ async function apiRequestInner<T>(
   if (signal?.aborted) abort();
   else signal?.addEventListener('abort', abort, { once: true });
   try {
+    if (_requestUserId && !transportIdentity && (_requestUserId !== getSchoolScope().userId || schoolId !== getSchoolScope().schoolId)) {
+      throw new APIError('Account changed during request', 409);
+    }
     if (transportIdentity && (await getActiveContextId() !== transportIdentity.contextId || (await supabase.auth.getSession()).data.session?.user.id !== transportIdentity.authUserId)) throw new Error('Tracking identity changed');
     const response = await fetch(url, {
       ...fetchOptions,
@@ -441,6 +447,9 @@ async function apiRequestInner<T>(
     });
 
     clearTimeout(timeoutId);
+    if (_requestUserId && !transportIdentity && (_requestUserId !== getSchoolScope().userId || schoolId !== getSchoolScope().schoolId)) {
+      throw new APIError('Account changed during request', 409);
+    }
 
     const requestId = response.headers.get('x-request-id') || response.headers.get('request-id') || undefined;
 
@@ -482,7 +491,7 @@ async function apiRequestInner<T>(
 
         // Every 401 enters the same single-flight recovery pipeline. It first
         // rotates the refresh token and can fall back to the native saved login.
-        if (!_isRetry && canRecoverAuthForEndpoint(endpoint)) {
+        if (!omitAuth && !_isRetry && canRecoverAuthForEndpoint(endpoint)) {
           const recovered = await attemptSessionRecovery('unauthorized', token ?? undefined).catch(() => null);
           if (recovered) {
             await setTokens(recovered.access_token, recovered.refresh_token);
@@ -623,9 +632,15 @@ async function apiRequestInner<T>(
 
     const json = await response.json();
 
-    // SchoolIMS F4: validate school_id in response matches build-time tenant
-    if (json && typeof json.school_id !== 'undefined' && String(json.school_id) !== SCHOOL_ID_PARAM) {
-      throw new APIError('Tenant mismatch — response school_id does not match this app. Abort.', 403);
+    if (schoolId && json?.school_id !== undefined && String(json.school_id) !== String(schoolId)) {
+      throw new APIError('Response does not belong to the requested school', 403);
+    }
+    if (IS_REGIONAL && endpoint === '/auth/validate-school-user' && json?.success === true &&
+        String(json.school_id) !== String(json.data?.schoolId)) {
+      throw new APIError('School verification failed', 403);
+    }
+    if (_requestUserId && !transportIdentity && (_requestUserId !== getSchoolScope().userId || schoolId !== getSchoolScope().schoolId)) {
+      throw new APIError('Account changed during request', 409);
     }
 
     // SchoolIMS: unwrap { success, school_id, data } envelope so callers receive payload directly
@@ -645,7 +660,7 @@ async function apiRequestInner<T>(
     if (error?.name === 'AbortError') {
       if (endpoint.split('?')[0] === '/auth/qr/resolve') {
         throw new APIError(
-          'SchoolIMS took too long to respond. Please try again.',
+          `${APP_LABEL} took too long to connect. Please try again.`,
           408,
           undefined,
           undefined,
@@ -691,8 +706,8 @@ export async function downloadFile(
   const { data: { session } } = await supabase.auth.getSession();
   const token = session?.access_token ?? null;
 
-  const sep = endpoint.includes('?') ? '&' : '?';
-  const finalEndpoint = `${endpoint}${sep}school_id=${encodeURIComponent(SCHOOL_ID_PARAM)}`;
+  const scope = getSchoolScope();
+  const finalEndpoint = appendSchoolId(endpoint, scope.schoolId);
   const url = `${API_BASE_URL}${finalEndpoint}`;
 
   const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
@@ -711,6 +726,10 @@ export async function downloadFile(
 
   const identity = options.transportIdentity;
   const assertDownloadIdentity = async () => {
+    if (IS_REGIONAL && (!scope.userId || session?.user?.id !== scope.userId ||
+        scope.userId !== getSchoolScope().userId || scope.schoolId !== getSchoolScope().schoolId)) {
+      throw new APIError('The active account changed during download', 409);
+    }
     if (identity && (
       (await supabase.auth.getSession()).data.session?.user.id !== identity.authUserId ||
       await getActiveContextId() !== identity.contextId

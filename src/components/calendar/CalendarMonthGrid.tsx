@@ -1,3 +1,4 @@
+import { dateLocale as indiaLocale } from '@/src/config/appVariant';
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -84,7 +85,7 @@ export const CalendarMonthGrid: React.FC<Props> = ({
     return events.filter((ev) => (ev.start_date || '').startsWith(prefix) || (ev.end_date || '').startsWith(prefix));
   }, [events, year, month]);
 
-  const locale = i18n.language?.startsWith('te') ? 'te-IN' : 'en-IN';
+  const locale = indiaLocale(i18n.language);
   const monthName = currentDate.toLocaleDateString(locale, {
     month: compact ? 'short' : 'long',
     year: 'numeric',

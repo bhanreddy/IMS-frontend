@@ -1,5 +1,5 @@
+jest.mock('../config/brand.json', () => ({ mode: 'mana' }));
 /* eslint-disable import/first, @typescript-eslint/no-require-imports */
-jest.mock('../constants/school', () => ({ SCHOOL_ID: 12, SCHOOL_NAME: 'Test School' }));
 jest.mock('./secureTokenStore', () => {
   const store = new Map<string, string>();
   return {
@@ -34,14 +34,14 @@ import { refreshAccessTokenStandalone } from './pushFanout';
 import { staffBiometricService } from './staffBiometricService';
 const { __store: store, SecureTokenStore } = require('./secureTokenStore');
 
-function account(userId: string, role = 'student'): VaultAccount {
+function account(userId: string, role = 'student', schoolId = 12): VaultAccount {
   return {
     userId, displayName: userId, photoUrl: null, admissionNo: userId,
     supabaseSession: {
       access_token: `${userId}-access`, refresh_token: `${userId}-refresh`,
       expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, user: { id: userId },
     } as Session,
-    validatedUser: { userId, schoolId: 12, displayName: userId, admission_no: userId, role: { code: role }, classId: `${userId}-class` } as VaultAccount['validatedUser'],
+    validatedUser: { userId, schoolId, displayName: userId, admission_no: userId, role: { code: role }, classId: `${userId}-class` } as VaultAccount['validatedUser'],
   };
 }
 function deferred<T>() {
@@ -56,7 +56,7 @@ let live: Session | null;
 beforeEach(async () => {
   jest.clearAllMocks();
   store.clear();
-  accounts = [account('a'), account('b', 'admin'), account('c', 'staff')];
+  accounts = [account('a'), account('b', 'admin', 29), account('c', 'staff')];
   for (const entry of accounts) {
     await vault.addAccount(entry);
     await vault.saveLoginRecoveryCredential(entry.userId, `${entry.userId}@example.com`, `${entry.userId}-password`);

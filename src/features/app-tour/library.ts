@@ -11,8 +11,8 @@ const searchIndex = new WeakMap<TourDefinition, string>();
 function searchableText(guide: TourDefinition) {
   let text = searchIndex.get(guide);
   if (!text) {
-    text = [guide.id, guide.title.en, guide.title.te, guide.description.en, guide.description.te,
-      ...guide.steps.flatMap(step => [step.title.en, step.title.te, step.body.en, step.body.te, ...step.narration.en, ...step.narration.te])].join(' ').normalize('NFKC').toLocaleLowerCase();
+    text = [guide.id, guide.title.en, guide.title.te, guide.title.kn, guide.description.kn, guide.description.en, guide.description.te,
+      ...guide.steps.flatMap(step => [step.title.en, step.title.te, step.title.kn, step.body.kn, step.body.en, step.body.te, ...step.narration.en, ...step.narration.te])].join(' ').normalize('NFKC').toLocaleLowerCase();
     searchIndex.set(guide, text);
   }
   return text;

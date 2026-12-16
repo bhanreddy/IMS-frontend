@@ -1,3 +1,5 @@
+import { APP_LABEL, IS_REGIONAL, LOCAL_LANGUAGE } from '@/src/config/appVariant';
+import { regionalText } from '@/src/config/regionalText';
 import { useSettingsPageStyles, SettingsGrid, SettingsPageHeading, SettingsMotionPreferences } from '../../src/components/SettingsPage';
 import { TourTarget, TourScrollView } from '@/src/features/app-tour';
 import React from 'react';
@@ -43,7 +45,7 @@ export default function AccountsSettings() {
   const { theme, isDark, toggleTheme } = useTheme();
   const { shellActive } = useAccountsWebChrome();
   const styles = useSettingsPageStyles();
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const { user, signOut } = useAuth();
   const { switcherOpen, openSwitcher, closeSwitcher } = useSettingsAccountSwitcher();
@@ -58,11 +60,11 @@ export default function AccountsSettings() {
     <TourTarget id="screen.accounts-settings.overview" native><View style={styles.container} {...(Platform.OS === 'web' ? { dataSet: { settingsPage: 'true' } } : {})}>
             <SettingsMotionPreferences />
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-      {!shellActive && <AdminHeader title="Settings" showBackButton={true} />}
+      {!shellActive && <AdminHeader title={regionalText("Settings", i18n.language)} showBackButton={true} />}
 
       <TourTarget id="screen.accounts-settings.workspace" native><TourScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
 
-        <SettingsPageHeading title="Settings" />
+        <SettingsPageHeading title={regionalText("Settings", i18n.language)} />
 
                 {/* ── Profile card ── */}
         <Animated.View entering={FadeInDown.duration(D.motion.entrance).reduceMotion(ReduceMotion.System)} style={styles.profileCard}>
@@ -107,13 +109,13 @@ export default function AccountsSettings() {
 
         {/* ── Accounts ── */}
         <SettingsGrid>
-            <Group appearance="polished" title="Accounts" delay={130} theme={theme}>
+            <Group appearance="polished" title={regionalText("Accounts", i18n.language)} delay={130} theme={theme}>
               <SettingRow
                 icon={SWITCH_ACCOUNT_SETTINGS.icon}
                 iconColor={SWITCH_ACCOUNT_SETTINGS.iconColor}
                 iconBg={SWITCH_ACCOUNT_SETTINGS.iconBg}
                 label={SWITCH_ACCOUNT_SETTINGS.label}
-                sublabel="Move between linked school profiles"
+                sublabel={regionalText("Move between linked school profiles", i18n.language)}
                 isLast
                 onPress={openSwitcher}
                 rightElement={chevron} />
@@ -121,10 +123,10 @@ export default function AccountsSettings() {
             </Group>
 
             {/* ── General ── */}
-            <Group appearance="polished" title="General" delay={170} theme={theme}>
+            <Group appearance="polished" title={regionalText("General", i18n.language)} delay={170} theme={theme}>
               <SettingRow
                 icon="moon" iconColor={D.brand.secondary} iconBg={D.brand.secondaryLight}
-                label="Dark Mode"
+                label={regionalText("Dark Mode", i18n.language)}
                 sublabel={isDark ? 'A softer low-light appearance is on' : 'Use a softer appearance in low light'}
                 rightElement={
                   <SettingsToggle
@@ -137,26 +139,26 @@ export default function AccountsSettings() {
 
               <SettingRow
                 icon="language" iconColor={D.semantic.info} iconBg={D.semantic.infoLight}
-                label="Language (Telugu)"
-                sublabel="Switch the app between English and Telugu"
+                label={t('settings.language_telugu', regionalText('Language (Telugu)', i18n.language))}
+                sublabel={t('settings.language_hint', regionalText('Switch the app between English and Telugu', i18n.language))}
                 isLast
                 rightElement={
                   <SettingsToggle
                     trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
                     thumbColor={D.inverse}
-                    onValueChange={(val) => { i18n.changeLanguage(val ? 'te' : 'en'); }}
-                    value={i18n.language === 'te'} />
+                    onValueChange={(val) => { i18n.changeLanguage(val ? LOCAL_LANGUAGE : 'en'); }}
+                    value={i18n.language === LOCAL_LANGUAGE} />
 
                 } />
 
             </Group>
 
             {/* ── Security ── */}
-            <Group appearance="polished" title="Security" delay={250} theme={theme}>
+            <Group appearance="polished" title={regionalText("Security", i18n.language)} delay={250} theme={theme}>
               <SettingRow
                 icon="lock-closed" iconColor={D.semantic.info} iconBg={D.semantic.infoLight}
-                label="Change Password"
-                sublabel="Update your login credentials securely"
+                label={regionalText("Change Password", i18n.language)}
+                sublabel={regionalText("Update your login credentials securely", i18n.language)}
                 isLast
                 onPress={() => router.push('/change-password')}
                 rightElement={chevron} />
@@ -164,39 +166,39 @@ export default function AccountsSettings() {
             </Group>
 
             {/* ── Support ── */}
-            <Group appearance="polished" title="Support" delay={330} theme={theme}>
+            <Group appearance="polished" title={regionalText("Support", i18n.language)} delay={330} theme={theme}>
               <SettingRow
                 icon="help-buoy" iconColor={D.brand.primary} iconBg={D.brand.primaryLight}
-                label="Help Center"
-                sublabel="Get help from our support team"
+                label={regionalText("Help Center", i18n.language)}
+                sublabel={regionalText("Get help from our support team", i18n.language)}
                 onPress={() => Linking.openURL('https://api.whatsapp.com/send?phone=917892654731&text=Hey%2C%20I%20have%20a%20problem%20in%20the%20app')}
                 rightElement={chevron} />
 
               <SettingRow
                 icon="shield-checkmark" iconColor={D.semantic.info} iconBg={D.semantic.infoLight}
-                label="Privacy Policy"
-                sublabel="Learn how your information is protected"
+                label={regionalText("Privacy Policy", i18n.language)}
+                sublabel={regionalText("Learn how your information is protected", i18n.language)}
                 onPress={() => Linking.openURL('https://schoolims.nexsyrus.com/privacy')}
                 rightElement={chevron} />
 
               <SettingRow
                 icon="megaphone-outline" iconColor={D.semantic.warning} iconBg={D.semantic.warningLight}
-                label="Why do we show Ads"
-                sublabel="Understand our transparent advertising model"
+                label={regionalText("Why do we show Ads", i18n.language)}
+                sublabel={regionalText("Understand our transparent advertising model", i18n.language)}
                 onPress={() => (router as any).push('/why-ads')}
                 rightElement={chevron} />
 
               <SettingRow
                 icon="logo-whatsapp" iconColor={D.semantic.success} iconBg={D.semantic.successLight}
-                label="Contact Us"
-                sublabel="Start a conversation on WhatsApp"
+                label={regionalText("Contact Us", i18n.language)}
+                sublabel={regionalText("Start a conversation on WhatsApp", i18n.language)}
                 onPress={() => Linking.openURL('https://api.whatsapp.com/send?phone=917892654731&text=Hi%20there...')}
                 rightElement={chevron} />
 
               <SettingRow
                 icon="code-slash" iconColor={D.brand.primary} iconBg={D.brand.primaryLight}
-                label="Dev Contact"
-                sublabel="Product and technical information"
+                label={regionalText("Dev Contact", i18n.language)}
+                sublabel={regionalText("Product and technical information", i18n.language)}
                 isLast
                 onPress={() => Linking.openURL('https://bhanureddy.nexsyrus.com')}
                 rightElement={chevron} />
@@ -204,11 +206,11 @@ export default function AccountsSettings() {
             </Group>
 
             {/* ── Danger Zone ── */}
-            <Group appearance="polished" title="Danger Zone" delay={410} borderColor={D.semantic.dangerBorder} theme={theme}>
+            <Group appearance="polished" title={regionalText("Danger Zone", i18n.language)} delay={410} borderColor={D.semantic.dangerBorder} theme={theme}>
               <SettingRow
                 icon="trash-outline" iconColor={D.semantic.danger} iconBg={D.semantic.dangerLight}
-                label="Delete Account"
-                sublabel="Permanently remove this account"
+                label={regionalText("Delete Account", i18n.language)}
+                sublabel={regionalText("Permanently remove this account", i18n.language)}
                 labelColor={D.semantic.danger}
                 isLast
                 onPress={() =>
@@ -256,7 +258,7 @@ export default function AccountsSettings() {
         {/* ── Version footer ── */}
         <View style={styles.footer}>
           <View style={styles.footerDot} />
-          <Text style={styles.footerText}>Nexsyrus SchoolIMS · v{Constants.expoConfig?.version || '1.0.0'}</Text>
+          <Text style={styles.footerText}>{IS_REGIONAL ? APP_LABEL : 'Nexsyrus SchoolIMS'} · v{Constants.expoConfig?.version || '1.0.0'}</Text>
           <View style={styles.footerDot} />
         </View>
 

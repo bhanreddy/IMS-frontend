@@ -1,3 +1,4 @@
+import { LOCAL_LANGUAGE } from '../../config/appVariant';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { invitationSeen, markInvited, readPreferences, readProgress, saveProgress, savePreferences, progressKey, readTourAccess, saveTourAccess, identityKey, invitationKey } from './storage';
 import { tourCatalog } from './catalog';
@@ -15,8 +16,8 @@ test('progress is isolated by school, account, child context, portal and content
 });
 test('invalid progress and malformed preferences recover to safe defaults', async () => {
   await AsyncStorage.setItem(progressKey(identity, tour), '{broken'); expect(await readProgress(identity, tour)).toBeNull();
-  await savePreferences(identity, { locale: 'te', narration: false, rate: 999, autoAdvance: false });
-  expect(await readPreferences(identity)).toEqual({ locale: 'te', narration: false, rate: 1, autoAdvance: false });
+  await savePreferences(identity, { locale: LOCAL_LANGUAGE, narration: false, rate: 999, autoAdvance: false });
+  expect(await readPreferences(identity)).toEqual({ locale: LOCAL_LANGUAGE, narration: false, rate: 1, autoAdvance: false });
   expect((await readPreferences({ ...identity, userId: 'screen-reader' }, false)).narration).toBe(false);
 });
 test('welcome invitations are remembered per school, user and portal across access contexts', async () => {

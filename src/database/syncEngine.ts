@@ -1,3 +1,6 @@
+import { offlineKey, captureOfflineOwner } from '../services/offlineScope';
+import { IS_REGIONAL } from '../config/appVariant';
+import { getSchoolScope } from '../constants/school';
 import NetInfo from '@react-native-community/netinfo';
 import { Platform } from 'react-native';
 import database from './index';
@@ -43,7 +46,7 @@ export class SyncEngine {
    * Uses Web Locks on Web to prevent concurrent execution across browser tabs.
    */
   static async triggerSync(): Promise<void> {
-    if (isSyncRunning) return;
+    if (isSyncRunning || (IS_REGIONAL && !getSchoolScope().userId)) return;
 
     if (Platform.OS === 'web' && typeof navigator !== 'undefined' && 'locks' in navigator) {
       try {
@@ -76,6 +79,7 @@ export class SyncEngine {
    * Push pending mutations in batches.
    */
   private static async _pushPendingMutations(): Promise<void> {
+    const verifyOwner = captureOfflineOwner();
     const batch = await MutationQueueManager.getNextBatch(25);
     if (batch.length === 0) return;
 
@@ -94,6 +98,7 @@ export class SyncEngine {
     }));
 
     try {
+      verifyOwner();
       const response = await api.post<any>('/sync/push', {
         device_id: deviceId,
         mutations: mutationPayloads,
@@ -138,12 +143,15 @@ export class SyncEngine {
    * Pull monotonic incremental changes for a specific domain.
    */
   private static async _pullChanges(domain: string): Promise<void> {
+    const verifyOwner = captureOfflineOwner();
+    const checkpointKey = offlineKey(domain);
     const checkpointCol = database.collections.get<SyncCheckpoint>('sync_checkpoints');
-    const [checkpoint] = await checkpointCol.query(Q.where('domain', domain)).fetch();
+    const [checkpoint] = await checkpointCol.query(Q.where('domain', checkpointKey)).fetch();
     const cursor = checkpoint?.lastCursor || '0';
 
     let pullRes: any;
     try {
+      verifyOwner();
       pullRes = await api.get<any>('/sync/pull', {
         domain,
         cursor,
@@ -155,7 +163,9 @@ export class SyncEngine {
 
     if (!pullRes?.changes || !Array.isArray(pullRes.changes)) return;
 
+    verifyOwner();
     const { changes, cursor: nextCursor, server_time } = pullRes;
+    const accountPrefix = offlineKey('');
 
     await database.write(async () => {
       const attendanceCol = database.collections.get<CachedAttendance>('cached_attendance');
@@ -164,7 +174,7 @@ export class SyncEngine {
         if (change.entity_type === 'attendance') {
           const payload = change.payload;
           const [existing] = await attendanceCol
-            .query(Q.where('server_id', payload.id))
+            .query(Q.where('server_id', payload.id), Q.where('class_section_id', accountPrefix + (payload.class_section_id || '')))
             .fetch();
 
           if (existing) {
@@ -178,7 +188,7 @@ export class SyncEngine {
             await attendanceCol.create((record) => {
               record.serverId = payload.id;
               record.studentEnrollmentId = payload.student_enrollment_id;
-              record.classSectionId = payload.class_section_id || '';
+              record.classSectionId = accountPrefix + (payload.class_section_id || '');
               record.attendanceDate = payload.attendance_date;
               record.morningStatus = payload.morning_status;
               record.afternoonStatus = payload.afternoon_status;
@@ -198,7 +208,7 @@ export class SyncEngine {
         });
       } else {
         await checkpointCol.create((record) => {
-          record.domain = domain;
+          record.domain = checkpointKey;
           record.lastCursor = nextCursor;
           record.serverTimeMs = server_time;
         });

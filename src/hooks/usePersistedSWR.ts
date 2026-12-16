@@ -38,11 +38,14 @@ export function usePersistedSWR<T>({
 }: UsePersistedSWROptions<T>) {
   const isFocused = useIsFocused();
   const userKey = userId || 'anon';
+  const schoolId = SCHOOL_ID;
   const memoryKey = useMemo(
-    () => buildMemoryKey(SCHOOL_ID, userKey, cacheKey, queryKey),
-    [userKey, cacheKey, queryKey],
+    () => buildMemoryKey(schoolId, userKey, cacheKey, queryKey),
+    [schoolId, userKey, cacheKey, queryKey],
   );
 
+  const activeKey = useRef(memoryKey);
+  activeKey.current = memoryKey;
   const [data, setData] = useState<T | null>(() => {
     const hit = memoryCache.get(memoryKey) as CacheEntry<T> | undefined;
     return hit?.data ?? null;
@@ -113,7 +116,7 @@ export function usePersistedSWR<T>({
 
       try {
         const result = await fetcherRef.current();
-        if (fetchGeneration.get(memoryKey) !== gen) return null;
+        if (activeKey.current !== memoryKey || schoolId !== SCHOOL_ID || fetchGeneration.get(memoryKey) !== gen) return null;
 
         const storedAt = Date.now();
         memoryCache.set(memoryKey, { data: result as unknown, storedAt });
@@ -124,19 +127,19 @@ export function usePersistedSWR<T>({
         }
         return result;
       } catch (e: unknown) {
-        if (fetchGeneration.get(memoryKey) !== gen) return null;
+        if (activeKey.current !== memoryKey || schoolId !== SCHOOL_ID || fetchGeneration.get(memoryKey) !== gen) return null;
         const err = e instanceof Error ? e : new Error(String((e as any)?.message || e));
         setError(err);
         // Keep existing data on revalidate failure
         return hit?.data ?? null;
       } finally {
-        if (fetchGeneration.get(memoryKey) === gen && mountedRef.current) {
+        if (activeKey.current === memoryKey && fetchGeneration.get(memoryKey) === gen && mountedRef.current) {
           setLoading(false);
           setIsRefreshing(false);
         }
       }
     },
-    [enabled, userId, memoryKey, ttlMs, persist, cacheKey, queryKey, revalidateOnMount],
+    [enabled, userId, schoolId, memoryKey, ttlMs, persist, cacheKey, queryKey, revalidateOnMount],
   );
 
   // A screen can stay focused through an Android network hand-off or a long

@@ -1,3 +1,5 @@
+import { localizedLabels } from '../../config/regionalText';
+import { dateLocale as indiaLocale } from '@/src/config/appVariant';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ReduceMotion } from 'react-native-reanimated';
@@ -113,8 +115,8 @@ export default function WalletScreen() {
 function WalletContent({ identity, returningOrder }: { identity: Identity; returningOrder?: string }) {
   const { theme } = useTheme();
   const { i18n } = useTranslation();
-  const locale = i18n.language?.startsWith('te') ? 'te-IN' : 'en-IN';
-  const label = locale === 'te-IN' ? copy.te : copy.en;
+  const locale = indiaLocale(i18n.language);
+  const label = locale === 'te-IN' ? copy.te : localizedLabels(copy.en, locale);
   const { width } = useWindowDimensions();
   const wide = width >= 1120;
   const [wallet, setWallet] = useState<Wallet | null>(null);

@@ -468,6 +468,9 @@ export const SignInButton: React.FC<SignInButtonProps> = ({
 
   return (
     <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ busy: loading, disabled: loading }}
       activeOpacity={0.85}
       onPress={onPress}
       disabled={loading}
