@@ -1,6 +1,5 @@
-import { IS_REGIONAL } from '@/src/config/appVariant';
 import { useSchoolRouteFeatureGuard } from '../src/hooks/useFeatures';
-import { Stack, useSegments } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { CustomAlertProvider, ensurePortalRoot } from '../src/components/CustomAlert';
 import { validateBuildConfig } from '../src/constants/school';
@@ -28,7 +27,6 @@ import SchoolRibbon, {
   SCHOOL_RIBBON_OVERLAP,
   WEB_DESKTOP_RIBBON_MIN_WIDTH,
 } from '../src/components/SchoolRibbon';
-import { useSchoolHeader } from '../src/hooks/useSchoolHeader';
 import { notificationManager } from '../src/services/notificationManager';
 // Side-effect import: registers the driver background-location task in global
 // scope so a headless OS restart of the foreground service can find it.
@@ -178,7 +176,6 @@ function ThemeSyncWrapper({ playUpdate }: { playUpdate: PlayStoreUpdateControlle
     if (authChecked && !loading && userId) void refreshReminder();
   }, [authChecked, loading, userId, role, refreshReminder]);
 
-  const getSchoolHeader = useSchoolHeader();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
 
@@ -198,10 +195,9 @@ function ThemeSyncWrapper({ playUpdate }: { playUpdate: PlayStoreUpdateControlle
     }
   };
 
-  const entryRoute = useSegments()[0] as string | undefined;
-  const showRibbon = !IS_REGIONAL || (entryRoute !== 'welcome' && entryRoute !== 'login');
   const isWeb = Platform.OS === 'web';
   const isMobileWeb = isWeb && width < WEB_DESKTOP_RIBBON_MIN_WIDTH;
+  const campus = usePathname() === '/admin/dashboard';
   const usesMobileRibbon = !isWeb || isMobileWeb;
 
   // The Android-style ribbon is absolutely positioned, so its content needs
@@ -219,11 +215,11 @@ function ThemeSyncWrapper({ playUpdate }: { playUpdate: PlayStoreUpdateControlle
       >
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <View style={styles.appFrame}>
-          {showRibbon && isWeb && !isMobileWeb ? <SchoolRibbon /> : null}
+          {!campus && isWeb && !isMobileWeb ? <SchoolRibbon /> : null}
           <View
             style={[
               styles.stackShell,
-              showRibbon && usesMobileRibbon && { paddingTop: stackTopInset },
+              usesMobileRibbon && { paddingTop: campus ? insets.top : stackTopInset },
               { backgroundColor: theme.colors.background },
             ]}
           >
@@ -252,7 +248,7 @@ function ThemeSyncWrapper({ playUpdate }: { playUpdate: PlayStoreUpdateControlle
               </Stack>
             </AuthGate>
           </View>
-          {showRibbon && usesMobileRibbon ? <SchoolRibbon /> : null}
+          {!campus && usesMobileRibbon ? <SchoolRibbon /> : null}
         </View>
         {/* Auth guard and hooks run AFTER the Stack navigator has mounted */}
         <NavigationReady />

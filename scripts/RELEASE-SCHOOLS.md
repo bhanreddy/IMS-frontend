@@ -2,124 +2,8 @@
 
 Run from `SchoolIMS-Frontend`. Requires Node.js 20+, Git, npm, the SSD mounted at
 `/Volumes/PortableSSD`, GitHub push access through Git, and the project's dependencies
-installed with `npm ci`. The runner uses the installed local EAS CLI. For Mana and Namma,
-sign in to the GitHub CLI (`gh`) too so the runner can verify repository privacy.
-
-## Namma School for Karnataka
-
-Keep all feature development in `SchoolIMS-Frontend`. The SSD folder
-`/Volumes/PortableSSD/Namma School File` supplies the Namma settings and content.
-Use `com.nexsyrus.nammaschool` for both Android and iOS, `nammaschool` for deep
-links and `@bhan_reddy/namma-school` for Expo. This app has its own project ID
-and signing credentials. It shares the Expo account with Mana.
-
-The first launch uses Kannada. Select **EN** or **KN** in the header or use
-the language setting. The device remembers the selection. Staff and families
-use the same verified email and QR login as Mana. Admissions accept a school
-ID or a link such as `/admission/enquiry?school_id=17`. Applicants confirm the
-school returned by the shared API. Branding does not restrict admission or
-login by state. The existing backend, school curriculum and role permissions
-still apply. Server features that only support English and Telugu receive
-English requests. The app uses Kannada titles for known notifications and
-keeps the original message details. Device narration needs a Kannada voice.
-
-### Commands
-
-Run the following commands from the shared frontend with the SSD mounted.
-All three default to a local preview. Namma is excluded from both the default
-and account batches. Release it separately.
-
-| Command | Action |
-|---|---|
-| `npm run push:namma` | Check the SSD, language pack and destination settings. |
-| `npm run push:namma -- --execute` | Generate the app, push to private [Namma main](https://github.com/bhanreddy/Namma-School-Nexsyrus) and verify the commit. |
-| `npm run setup:namma-eas` | Preview setup without signing in or creating a project. |
-| `npm run setup:namma-eas -- --execute` | Create or link the Namma Expo project and update production variables. |
-| `npm run setup:namma-eas -- --execute --credentials` | Configure Namma Android signing interactively after linking. |
-| `npm run release:namma` | Check production prerequisites. An unlinked project stops this preview. |
-| `npm run release:namma -- --execute` | Push and queue the production Android AAB on EAS. This consumes build quota. |
-
-The entry point is `scripts/namma-release.cjs`. GitHub-only publication
-works before Expo setup. A successful release removes the temporary code
-copies and retains a receipt in `.school-releases`. Use the generic resume
-command below for interrupted runs. Store submission is separate.
-
-### Updating Namma content
-
-- Keep the three shared public backend settings in the SSD `.env`. The
-  `google-services.json` on this SSD must contain only the Namma Android client
-  from Firebase project `testapp-7dd9e`. Repeat the setup command after changes.
-  It records the verified Expo project ID on the SSD and in the release
-  configuration, then uploads the production values and the secret file
-  `NAMMA_ANDROID_GOOGLE_SERVICES_FILE`. iOS would require a separate
-  `NAMMA_IOS_GOOGLE_SERVICES_FILE` and Apple signing setup.
-- Maintain `Locale/kn.json` alongside the shared English keys. Keep all
-  interpolation placeholders intact. Use `Locale/en-overrides.json` for
-  Namma-specific English copy, `Locale/extras.json` for local interface and diary
-  copy, `Locale/notifications.json` for notification titles, and
-  `Locale/tours/kn.json` for tour translations keyed by their English text.
-  Preview again after shared strings or guided tour steps change. The runner
-  verifies keys, placeholders, tours, notification titles and audio files.
-- Keep the wordmark, adaptive icon, splash and notification assets in
-  `assets/images`. The seven Kannada WAVs in `assets/sounds` use the shared
-  event filenames. The default bell comes from the base app. Voice credits
-  and scripts are in `VOICE-CREDITS.md`. The wordmark uses Noto Sans Kannada
-  outlines. Its license is in `assets/images/OFL.txt`.
-- Translation drafts used IndicTrans2 (Gala et al., 2023) locally. Check new
-  Kannada terminology with school staff, particularly before a public release.
-
-## Mana School
-
-Keep all feature work in `SchoolIMS-Frontend`. The SSD folder
-`/Volumes/PortableSSD/Mana School File` holds the app identity, five branding
-images, theme data, Expo and web configuration, and a private `.env`. The
-generated app uses the shared routes and role permissions, including admissions,
-privacy, WhatsApp and Nex Coins. It keeps the shared app version.
-
-Mana uses `com.nexsyrus.manaschool` on Android and iOS and the `manaschool`
-URL scheme. Email and QR login determine the active school. Do not set a fixed
-school ID, name, code or logo. The SSD `.env` must contain only
-`EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
-Public applicants can enter a school ID or follow a link such as
-`/admission/enquiry?school_id=17` or `/admission/login?school_id=17`. They confirm
-the school returned by the API before continuing. This choice applies only to
-the admissions flow.
-
-Mana is excluded from all default and account batches, including `bhan_reddy`.
-Use the dedicated commands below or select `--schools mana` explicitly.
-
-| Command | Action |
-| --- | --- |
-| `npm run push:mana` | Preview the GitHub inputs locally. |
-| `npm run push:mana -- --execute` | Generate Mana and push to the private [Mana repository](https://github.com/bhanreddy/Mana-School-app-nexsyrus) on `main`. |
-| `npm run setup:mana-eas` | Preview the Expo setup without changing any project. |
-| `npm run release:mana` | Check local build prerequisites. Missing project or Firebase configuration stops the preview. |
-| `npm run release:mana -- --execute` | Verify project access, push and submit a production Android AAB to EAS. |
-
-The GitHub-only command works before EAS setup. The runner verifies the private
-destination, initializes `main` for an empty repository, preserves subsequent
-history and verifies the remote commit. The generated repository excludes
-deployment tooling, database utilities, other schools' registrations and local
-environment files. Never maintain separate features there. A successful
-Mana-only run removes its working copies and keeps the release receipt in
-`.school-releases`. Resume interrupted runs using the generic command below.
-
-### One-time Android setup
-
-1. Register `com.nexsyrus.manaschool` in the shared Firebase project
-   `testapp-7dd9e`. Put its matching `google-services.json` at the root of
-   `Mana School File` on the SSD. Do not reuse another school's registration.
-2. Run `npm run setup:mana-eas -- --execute`. Complete the interactive prompts
-   as `bhan_reddy` to create or link `@bhan_reddy/mana-school`. The command
-   verifies the project, records its ID in the SSD `app.json` and local
-   `scripts/school-release.config.json`, and configures the three public
-   production variables and the secret file `MANA_ANDROID_GOOGLE_SERVICES_FILE`
-   on that project. Repeat after changing the SSD environment or Firebase file.
-3. Run `npm run setup:mana-eas -- --execute --credentials` and configure Android
-   signing in EAS. These setup commands do not submit a build.
-4. Preview the release, then use the execute command when ready to consume
-   build quota. Store submission remains separate. An iOS build needs its own
-   matching `MANA_IOS_GOOGLE_SERVICES_FILE` and Apple credentials.
+installed with `npm ci`. The runner uses the installed local EAS CLI. No `gh` command
+is needed.
 
 ## Configure
 
@@ -128,8 +12,7 @@ Edit `scripts/school-release.config.json`:
 - `sourceDir`, `ssdRoot`, and `outputRoot` are resolved relative to the config file.
 - Each school has a key, SSD folder, GitHub repository, account group, production
   profile, and optional branch. `branch: null` discovers the remote default branch.
-- Set `enabled: false` to disable a school. Set `explicitOnly: true` to require
-  explicit selection.
+- Set `enabled: false` on a school to omit it from batches.
 - `groupByAccount: true` groups schools to reduce account switching. Set it to false
   to follow the order of `schools` in the config.
 - `accounts.<group>.username` is the actual Expo **login username**. Defaults were
@@ -142,9 +25,10 @@ Edit `scripts/school-release.config.json`:
 - `preserveSourceVersion: true` keeps the master `app.json`'s `expo.version` while
   applying each school's app configuration. Android version codes use the school's
   existing EAS remote version and `autoIncrement: true`.
-- Each school has an `expected` identity: owner, Expo project ID, Android package,
-  and school ID. These are checked against the SSD app/profile files before any
-  release work. Update these deliberately when moving or reconfiguring a school.
+- Dedicated builds pin the owner, Expo project ID, Android package and school ID.
+  Mana and Namma pin the owner, slug and Android package. Their school identity
+  comes from the signed-in account. The runner checks these values against the
+  SSD inputs before release work.
 
 Account-specific files extend this shared configuration and restrict the batch to
 one account. They contain only `extends` and `account`; school settings and login
@@ -153,7 +37,7 @@ shared file. An account file cannot be overridden to release another account.
 
 - `scripts/school-release.nexsyrus.json`: GHS, Global, Samskruthe, Slate, VMS.
 - `scripts/school-release.nexsyrus1.json`: Bhashayam, Chaitanya, NMMS, Chanakya.
-- `scripts/school-release.bhan_reddy.json`: Default/demo.
+- `scripts/school-release.bhan_reddy.json`: Default/demo, Mana School, Namma School.
 
 Signing credentials must already be configured for each school's EAS project;
 noninteractive builds stop if credentials or access are missing. To configure them
@@ -175,6 +59,13 @@ node scripts/release-schools.cjs --dry-run
 This validates local inputs for the selected schools without changing login,
 creating release folders, accessing GitHub, running prebuild, or submitting builds.
 It cannot verify network access or remote signing credentials.
+
+To preview all 12 GitHub targets and see which EAS projects are pending:
+
+```bash
+node scripts/github-push.cjs --dry-run
+node scripts/github-eas-release.cjs --dry-run
+```
 
 Preview checks the PNG signatures of the effective source and SSD assets. A JPEG
 renamed to `.png` fails Android resource compilation; convert the file to PNG
@@ -278,11 +169,10 @@ npm run release:bhan-reddy
 npm run release:bhan-reddy -- --execute
 ```
 
-This selects enabled schools whose `account` is `bhan_reddy` in the shared config.
-Currently that is only `default` (`Default File` → `bhanreddy/IMS-frontend`, profile
-`school-1-production`). It uses manual login as `bhan_reddy`. If a different username
-is logged in, the script pauses for logout/login or a recheck. No password or token
-needs to be added to the config.
+The `bhan_reddy` GitHub batch includes Default, Mana and Namma. The EAS batch
+uses manual login as `bhan_reddy` and submits linked projects. Its preview marks
+unlinked apps as pending. An explicit selection with `--schools` stops before
+release work if any selected app is pending.
 
 To add another school to this batch, change its `account` in the shared config to
 `bhan_reddy` after ensuring that login has access to the existing Expo project.
@@ -320,7 +210,28 @@ the configured branches and submits production builds, which may consume EAS quo
 It does not submit AABs to Google Play.
 
 The default config covers `ghs`, `global`, `samskruthe`, `slate`, `vms`, `bhashayam`,
-`chaitanya`, `nmms`, `chanakya`, and `default`.
+`chaitanya`, `nmms`, `chanakya`, `default`, `mana` and `namma`.
+
+## Mana and Namma EAS setup
+
+Both shared apps can use the GitHub-only workflow. For an EAS release, link
+`@bhan_reddy/mana-school` and `@bhan_reddy/namma-school` to their respective SSD
+`app.json` files and record the matching `expected.projectId` for each app in the
+shared release config. Configure Android signing for each project and create
+`MANA_ANDROID_GOOGLE_SERVICES_FILE` or `NAMMA_ANDROID_GOOGLE_SERVICES_FILE` as a
+project file variable in its EAS production environment. Use the matching
+Firebase Android registration from that app's SSD folder.
+
+The runner checks the linked project name and ID. It verifies that the project's
+Android Firebase variable has type **file** in the selected EAS environment.
+Keep file paths out of `eas.json`. The SSD Android registration stays in the
+private local workspace for prebuild. The cloud build receives its file from EAS.
+Both shared apps omit the master Android JSON and iOS plist from Git.
+
+```bash
+node scripts/github-push.cjs --schools mana,namma --dry-run
+node scripts/github-eas-release.cjs --schools mana,namma --dry-run
+```
 
 ## Manual account switching
 
@@ -375,16 +286,20 @@ interactive terminal; manual groups require a terminal whenever login must chang
 2. Freeze each school's overlays. `constants/` maps to `src/constants/`, `assets/`
    merges into `assets/`, and `app.json`, `eas.json`, optional `wrangler.jsonc`, and
    optional `google-services.json` replace their counterparts. Shared files absent
-   from the SSD remain in the master copy. The runner ignores old SSD copies of
-   `src/constants/school.ts` so the shared school selection logic is always current.
-   Mana and Namma each use their own overlay list in the release config.
+   from the SSD remain in the master copy. Every SSD constant overrides the matching
+   master constant, so keep those school-scoped copies current too.
    Shared runtime exports belong outside `src/constants/` (for example,
    `src/config/adminCoreQuickActions.ts`), so an older school catalogue cannot
    erase a new export needed during startup.
+   For Mana and Namma, also apply `app.config.js` and map any SSD `Locale/` files
+   to `src/Locale/`. Namma requires the Kannada locale and English overrides.
 3. Read `.env` or, for VMS, `env`. SSD environment files must contain public Expo
-   values only. The production profile wins on conflicting values. The resolved
+   values only. The production profile wins on conflicting values, with Android
+   overrides applied last, including inherited Android settings. The resolved
    public values go into both a private workspace `.env` and the selected EAS
-   profile for fixed schools. Mana and Namma use project-scoped EAS variables for remote builds.
+   profile, so local prebuild and remote compilation receive the same values.
+   Mana and Namma read their school from the active account, so keep fixed
+   school ID, code, name and logo variables out of their build environments.
 4. Check the selected login. Clone the school's repo and preserve its history.
    Replace the clone's source with the frozen frontend plus school overlays.
    Files only present in the destination repo are removed from the new commit.
@@ -407,6 +322,11 @@ Root generated native folders are excluded from Git and the EAS upload; EAS
 regenerates native projects from the app configuration. Tracked native code inside
 custom `modules/` is retained. `.env` files, `secrets/`, signing files, `credentials.json`,
 `node_modules`, generated build output, `.DS_Store`, and AppleDouble files are excluded.
+The runner also omits root-level `query.js`, `scratch/`, `.cursor/`,
+`.school-package-backup/` and `Screenshot_*.png` captures. It checks release
+inputs for PostgreSQL URLs containing embedded passwords and stops before a push
+if one is found. These checks cover the release runner. A direct Git push bypasses
+them. Removing files from new commits leaves previous Git history intact.
 Other Git-tracked files and nonignored new files are included; inspect the frontend's
 Git status before releases. A tracked `.npmrc` is excluded as well; private package
 registry authentication needs to be provided separately.
@@ -425,7 +345,10 @@ node scripts/release-schools.cjs --resume "/absolute/path/to/run-directory" --ex
 
 Resume uses frozen inputs and selection, even if the SSD or master source changes.
 It checks a snapshot digest, skips submitted schools, and continues incomplete
-steps. Do not combine `--resume` with `--config`, `--schools` or `--account`. For an
+steps. If a legacy snapshot contains excluded diagnostics or database credentials,
+the runner stops. Check its recorded builds and any in-flight submissions in
+Expo before starting a fresh run for the outstanding schools.
+Do not combine `--resume` with `--config`, `--schools` or `--account`. For an
 account-scoped run, resume using the generic command above rather than the npm
 account shortcut. To fix the login
 mapping of an existing run, edit `config.accounts` in its `state.json`.
@@ -466,5 +389,6 @@ node --test scripts/release-schools.test.cjs
 Tests use disposable local Git repositories and simulated EAS/npm commands. They
 cover dirty-source capture, private file exclusion, custom native module preservation,
 version preservation, environment precedence, safe dry runs, wrong-account blocking,
-successful submission, resume skipping, and uncertain-upload recovery. They perform
+shared app overlays and Firebase handling, successful submission, resume skipping,
+and uncertain-upload recovery. They perform
 no real GitHub pushes or Expo builds.

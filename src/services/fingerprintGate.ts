@@ -1,4 +1,5 @@
 import i18n from '../i18n';
+import { SCHOOL_ID } from '../constants/school';
 import * as accountVault from './accountVault';
 import {
   consumeFingerprintTicket,
@@ -89,8 +90,8 @@ export async function requireFingerprintForVaultAccount(
     };
   }
 
+  let schoolId = SCHOOL_ID;
   let roleCode: string | null | undefined;
-  let schoolId: number;
   try {
     const accounts = await accountVault.listAccounts();
     const target = accounts.find((a) => a.userId === userId);
@@ -103,8 +104,8 @@ export async function requireFingerprintForVaultAccount(
         message: describeFingerprintFailure('storage_error'),
       };
     }
+    schoolId = Number(target.validatedUser?.schoolId) || SCHOOL_ID;
     roleCode = target.validatedUser?.role?.code;
-    schoolId = target.validatedUser.schoolId;
   } catch {
     return {
       allowed: false,

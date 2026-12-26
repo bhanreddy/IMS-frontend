@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { usePermissions } from './usePermissions';
 import { buildAdminSidebarNavActions } from '../constants/adminSidebarNav';
 import type { WebSidebarActionItem } from '../components/DashboardWebSidebar';
-import { useNexCoinsAvailability } from '../features/nex-coins/useAvailability';
 
 export interface AdminNavBadges {
   /** Diary entries logged today → badge on the Academics entry. */
@@ -59,7 +58,6 @@ export function useAdminSidebarItems(badges?: AdminNavBadges): WebSidebarActionI
   const { t } = useTranslation();
   const { hasPermission } = usePermissions();
   const { isRouteEnabled } = useFeatures();
-  const nexCoinsAvailable = useNexCoinsAvailability();
 
   return useMemo<WebSidebarActionItem[]>(
     () => [
@@ -91,11 +89,7 @@ export function useAdminSidebarItems(badges?: AdminNavBadges): WebSidebarActionI
                 ? badges?.pendingRequests
                 : undefined,
         })),
-      ...(nexCoinsAvailable ? [{
-        title: 'Nex Coins', icon: 'wallet-outline' as const, route: '/admin/nex-coins',
-        gradient: ['#5B35B1', '#8062E5'] as [string, string], category: 'Finance',
-      }] : []),
     ].filter(item => isRouteEnabled(item.route)),
-    [t, hasPermission, isRouteEnabled, badges?.diaryToday, badges?.pendingRequests, nexCoinsAvailable],
+    [t, hasPermission, isRouteEnabled, badges?.diaryToday, badges?.pendingRequests],
   );
 }

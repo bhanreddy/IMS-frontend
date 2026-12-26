@@ -1,4 +1,3 @@
-import { APP_LABEL, IS_NAMMA, LOCAL_LANGUAGE } from '../config/appVariant';
 /* eslint-disable @typescript-eslint/no-require-imports */
 import React from 'react';
 import { Linking } from 'react-native';
@@ -17,10 +16,9 @@ const mockChangeLanguage = jest.fn().mockResolvedValue(undefined);
 const mockFingerprint = { showRow: true, enabled: false, busy: false, setEnabled: jest.fn().mockResolvedValue({ ok: true }) };
 let mockDark = false;
 let mockLanguage = 'en';
-const toggleLanguage = IS_NAMMA ? 'Toggle Kannada language' : 'Toggle Telugu language';
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, replace: mockReplace }) }));
-jest.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: { displayName: 'Regression Test Administrator', userId: 'test-id-123', photoUrl: 'https://test.invalid/avatar' }, role: 'admin', signOut: mockSignOut }) }));
+jest.mock('expo-router', () => ({ useFocusEffect: (fn: () => void) => require('react').useEffect(fn, [fn]), useRouter: () => ({ push: mockPush, replace: mockReplace }) }));
+jest.mock('../hooks/useAuth', () => ({ useAuth: () => ({ schoolId: 17, role: 'admin', user: { displayName: 'Regression Test Administrator', userId: 'test-id-123', photoUrl: 'https://test.invalid/avatar' }, signOut: mockSignOut }) }));
 jest.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: require('../theme/themes')[mockDark ? 'darkTheme' : 'lightTheme'], isDark: mockDark, toggleTheme: mockToggleTheme }) }));
 jest.mock('../hooks/useFingerprintAuth', () => ({ useFingerprintAuth: () => mockFingerprint }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: mockLanguage, changeLanguage: mockChangeLanguage } }) }));
@@ -64,7 +62,7 @@ it('loads persisted policies and retains the actual institution and every settin
   expect(row('Active Institution').props.sublabel).toContain(SCHOOL_CONFIG.name);
   expect(tree.root.findAllByType(SettingRow).map((n: any) => n.props.label)).toEqual([
     'Switch account', 'Active Institution', 'Dark Mode', 'Language', 'Parent Profile Pictures', 'fingerprint.login',
-    'Change Password', 'Session Security', 'Help Center & FAQs', 'Privacy Policy', 'Privacy operations', 'WhatsApp communication', 'Transparent Ad Model',
+    'Change Password', 'Session Security', 'Help Center & FAQs', 'Privacy Policy', 'Transparent Ad Model',
     'Contact School Support', 'Technical Development Desk', 'Delete Account',
   ]);
 });
@@ -88,14 +86,14 @@ it('preserves the existing managed-profile notice and password route', async () 
 
 it('delegates theme and both language choices to the existing integrations', async () => {
   await mount();
-  await act(async () => { toggle('Toggle Dark Mode').props.onValueChange(true); toggle(toggleLanguage).props.onValueChange(true); });
-  expect(mockToggleTheme).toHaveBeenCalled(); expect(mockChangeLanguage).toHaveBeenCalledWith(LOCAL_LANGUAGE);
-  await act(async () => toggle(toggleLanguage).props.onValueChange(false));
+  await act(async () => { toggle('Toggle Dark Mode').props.onValueChange(true); toggle('Toggle Telugu language').props.onValueChange(true); });
+  expect(mockToggleTheme).toHaveBeenCalled(); expect(mockChangeLanguage).toHaveBeenCalledWith('te');
+  await act(async () => toggle('Toggle Telugu language').props.onValueChange(false));
   expect(mockChangeLanguage).toHaveBeenCalledWith('en');
-  mockDark = true; mockLanguage = LOCAL_LANGUAGE;
+  mockDark = true; mockLanguage = 'te';
   await act(async () => tree.update(<AdminSettings />));
   expect(toggle('Toggle Dark Mode').props.value).toBe(true);
-  expect(toggle(IS_NAMMA ? 'ಕನ್ನಡ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆ ಮಾಡಿ' : toggleLanguage).props.value).toBe(true);
+  expect(toggle('Toggle Telugu language').props.value).toBe(true);
 });
 
 it('preserves section search, combined category filtering and reset', async () => {
@@ -175,13 +173,10 @@ it('retains conditional biometric availability, busy state and failure handling'
 it('keeps every support and legal destination unchanged', async () => {
   await mount();
   await press('Help Center & FAQs'); await press('Privacy Policy'); await press('Transparent Ad Model');
-  await press('Privacy operations'); await press('WhatsApp communication');
   await press('Contact School Support'); await press('Technical Development Desk');
   expect(Linking.openURL).toHaveBeenNthCalledWith(1, 'https://api.whatsapp.com/send?phone=917892654731&text=Hey%2C%20I%20have%20a%20problem%20in%20the%20app');
   expect(Linking.openURL).toHaveBeenNthCalledWith(2, 'https://schoolims.nexsyrus.com/privacy');
   expect(mockPush).toHaveBeenCalledWith('/why-ads');
-  expect(mockPush).toHaveBeenCalledWith('/admin/privacy');
-  expect(mockPush).toHaveBeenCalledWith('/admin/whatsapp');
   expect(Linking.openURL).toHaveBeenNthCalledWith(3, 'https://api.whatsapp.com/send?phone=917892654731&text=Hi%20there...');
   expect(Linking.openURL).toHaveBeenNthCalledWith(4, 'https://bhanureddy.nexsyrus.com');
 });
@@ -194,11 +189,27 @@ it('requires confirmation before deletion or sign-out', async () => {
   // The known placeholder is deliberately preserved, not fixed as part of UI work.
   await act(async () => deletion[1].onPress());
   expect(Linking.openURL).toHaveBeenCalledWith('https://example.com/delete-account');
-  await press(`Sign Out of ${APP_LABEL}`);
+  await press('Sign Out of SchoolIMS');
   expect(mockSignOut).not.toHaveBeenCalled();
   const signOutConfirmation = alert.mock.calls.at(-1)?.[2];
   expect(signOutConfirmation[0].style).toBe('cancel');
   expect(signOutConfirmation[1].text).toBe('Log Out');
   expect(typeof signOutConfirmation[1].onPress).toBe('function');
   expect(mockReplace).not.toHaveBeenCalled();
+});
+
+it('previews campus changes privately and only confirms a server-accepted design', async () => {
+  const button = (label: string) => tree.root.findAll((n:any) =>
+    n.props.accessibilityLabel === label && typeof n.props.onPress === 'function')[0];
+  getSettings.mockResolvedValue({school_name:'Example',campus_design:'modern'});
+  await mount();
+  await act(async()=>button('heritage').props.onPress());
+  expect(updateSettings).not.toHaveBeenCalled();
+  updateSettings.mockRejectedValueOnce(new Error('Offline'));
+  await act(async()=>button('Apply for all admins').props.onPress());
+  expect(JSON.stringify(tree.toJSON())).toContain('Could not confirm');
+  updateSettings.mockResolvedValueOnce({school_name:'Example',campus_design:'heritage'});
+  await act(async()=>button('Apply for all admins').props.onPress());
+  expect(updateSettings).toHaveBeenLastCalledWith({campus_design:'heritage'});
+  expect(JSON.stringify(tree.toJSON())).toContain('Saved for all administrators');
 });

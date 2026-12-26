@@ -1,4 +1,3 @@
-import { dateLocale as indiaLocale } from '@/src/config/appVariant';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -38,7 +37,7 @@ export const CalendarAgendaList: React.FC<Props> = ({
 }) => {
   const { theme, isDark } = useTheme();
   const { t, i18n } = useTranslation();
-  const locale = indiaLocale(i18n.language);
+  const locale = i18n.language?.startsWith('te') ? 'te-IN' : 'en-IN';
   const styles = React.useMemo(() => getStyles(theme, isDark), [theme, isDark]);
 
   const [searchQuery, setSearchQuery] = useState('');

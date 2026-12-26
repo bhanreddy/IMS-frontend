@@ -1,9 +1,9 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { appLocales, englishOverrides } from './constants/brandAssets';
+import { brand } from './config/schoolScope';
 import en from './Locale/en.json';
 import te from './Locale/te.json';
-import kn from './Locale/kn.json';
-import { appLanguage, APP_LANGUAGES, DEFAULT_LANGUAGE, IS_NAMMA } from './config/appVariant';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -15,16 +15,20 @@ const languageDetector = {
   detect: async (callback: (lang: string) => void) => {
     try {
       const savedLanguage = await AsyncStorage.getItem(MODULE_ID);
-      callback(appLanguage(savedLanguage));
+      if (savedLanguage) {
+        return callback(savedLanguage);
+      }
+      return callback(brand.defaultLanguage ?? 'en');
     } catch {
-      callback(DEFAULT_LANGUAGE);
+
+      callback(brand.defaultLanguage ?? 'en');
     }
   },
   init: () => {},
   cacheUserLanguage: async (language: string) => {
     try {
       await AsyncStorage.setItem(MODULE_ID, language);
-    } catch (error) {
+    } catch {
 
     }
   }
@@ -35,11 +39,10 @@ use(languageDetector as any).
 use(initReactI18next).
 init({
   resources: {
-    en: { translation: en },
-    ...(IS_NAMMA ? { kn: { translation: kn } } : { te: { translation: te } })
+    ...appLocales,
+    en: { translation: { ...en, ...englishOverrides } },
+    te: { translation: te }
   },
-  supportedLngs: [...APP_LANGUAGES],
-  load: 'languageOnly',
   fallbackLng: 'en',
   interpolation: {
     escapeValue: false

@@ -1,4 +1,3 @@
-import { APP_LABEL } from '@/src/config/appVariant';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
@@ -58,7 +57,7 @@ const NEWS_CATEGORIES = [
 ];
 
 const NEWS_SOURCES = [
-  { name: `${APP_LABEL} Editorial`, url: '' },
+  { name: 'SchoolIMS Editorial', url: '' },
 ];
 
 export default function ContentEditorScreen() {
@@ -322,7 +321,7 @@ export default function ContentEditorScreen() {
           Alert.alert('Submitted', 'Content has been submitted for editorial review.');
         } else if (targetStatus === 'PUBLISHED') {
           await contentService.publishContent(savedId);
-          Alert.alert('Published', `Content is now live in ${APP_LABEL} Daily.`);
+          Alert.alert('Published', 'Content is now live in SchoolIMS Daily.');
         } else if (targetStatus === 'SCHEDULED' && scheduleDateTime) {
           await contentService.scheduleContent(savedId, new Date(scheduleDateTime).toISOString());
           Alert.alert('Scheduled', `Content scheduled for ${new Date(scheduleDateTime).toLocaleString()}.`);

@@ -1,4 +1,3 @@
-import { IS_REGIONAL, parseSchoolId } from '../config/appVariant';
 import { apiClient } from './apiClient';
 import type {
   AdmissionApplication,
@@ -100,21 +99,11 @@ export interface ApplicationDetailResponse {
   };
 }
 
-function admissionOptions(schoolId?: number) {
-  if (!IS_REGIONAL) return undefined;
-  if (!parseSchoolId(schoolId)) throw new Error('Choose a school before continuing');
-  return { schoolId, omitAuth: true, silent: true };
-}
-
 export const admissionService = {
   // Public
-  async getPublicFormConfig(schoolId?: number): Promise<PublicFormConfigResponse> {
-    const res: any = await apiClient.get('/admissions/public/form-config', undefined, admissionOptions(schoolId));
-    const result = res.data || res;
-    if (IS_REGIONAL && (parseSchoolId(result.school?.id) !== schoolId || !result.school?.name?.trim())) {
-      throw new Error('School confirmation failed');
-    }
-    return result;
+  async getPublicFormConfig(): Promise<PublicFormConfigResponse> {
+    const res: any = await apiClient.get('/admissions/public/form-config');
+    return res.data || res;
   },
 
   async checkDuplicate(payload: {
@@ -124,13 +113,13 @@ export const admissionService = {
     studentLastName?: string;
     dob?: string;
     tcNumber?: string;
-  }, schoolId?: number): Promise<DuplicateCheckResult> {
-    const res: any = await apiClient.post('/admissions/public/duplicate-check', payload, admissionOptions(schoolId));
+  }): Promise<DuplicateCheckResult> {
+    const res: any = await apiClient.post('/admissions/public/duplicate-check', payload);
     return res.data || res;
   },
 
-  async resolveIdentifier(identifier: string, schoolId?: number): Promise<{ resolvedEmail: string; applicationNumber?: string; enquiryNumber?: string }> {
-    const res: any = await apiClient.post('/admissions/public/resolve-identifier', { identifier }, admissionOptions(schoolId));
+  async resolveIdentifier(identifier: string): Promise<{ resolvedEmail: string; applicationNumber?: string; enquiryNumber?: string }> {
+    const res: any = await apiClient.post('/admissions/public/resolve-identifier', { identifier });
     return res.data || res;
   },
 
@@ -146,8 +135,8 @@ export const admissionService = {
     create_applicant_account?: boolean;
     password?: string;
     force_new?: boolean;
-  }, schoolId?: number): Promise<any> {
-    const res: any = await apiClient.post('/admissions/public/enquiry', payload, admissionOptions(schoolId));
+  }): Promise<any> {
+    const res: any = await apiClient.post('/admissions/public/enquiry', payload);
     return res.data || res;
   },
 

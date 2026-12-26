@@ -1,5 +1,3 @@
-import { IS_REGIONAL } from '@/src/config/appVariant';
-import ManaWelcome from '@/src/components/auth/ManaWelcome';
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import * as Haptics from "expo-haptics";
@@ -458,10 +456,6 @@ const HeroOrbitCrest = memo(function HeroOrbitCrest({
 
 /* ─── MAIN ───────────────────────────────────────────────────────────────── */
 export default function Index() {
-  return IS_REGIONAL ? <ManaWelcome /> : <SchoolWelcome />;
-}
-
-function SchoolWelcome() {
   const router = useRouter();
   const { t } = useTranslation();
   const { user, loading } = useAuth();

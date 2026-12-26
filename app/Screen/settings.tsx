@@ -1,5 +1,3 @@
-import { APP_LABEL, IS_REGIONAL, LOCAL_LANGUAGE } from '@/src/config/appVariant';
-import { regionalText } from '@/src/config/regionalText';
 import { useSettingsPageStyles, SettingsGrid, SettingsPageHeading, SettingsMotionPreferences } from '../../src/components/SettingsPage';
 import { TourTarget, TourScrollView } from '@/src/features/app-tour';
 import React, { useRef, useState } from 'react';
@@ -16,7 +14,6 @@ import Constants from 'expo-constants';
 import { useTheme } from '../../src/hooks/useTheme';
 import { SettingsDesign as D } from '../../src/theme/themes';
 import { useTranslation } from 'react-i18next';
-import { isTelugu } from '../../src/utils/lang';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
     SettingRow, SettingsAction, SettingsToggle,
@@ -160,14 +157,14 @@ export default function Settings() {
                         <SettingRow
                             icon="language"
                             iconColor={D.semantic.info} iconBg={D.semantic.infoLight}
-                            label={t('settings.language_telugu', regionalText('Language (Telugu)', i18n.language))}
-                            sublabel={t('settings.language_hint', regionalText('Switch the app between English and Telugu', i18n.language))}
+                            label={t('settings.language_telugu', 'Language (Telugu)')}
+                            sublabel={t('settings.language_hint', 'Switch the app between English and Telugu')}
                             rightElement={
                                 <SettingsToggle
                                     trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
                                     thumbColor={D.inverse}
-                                    onValueChange={(val) => { i18n.changeLanguage(val ? LOCAL_LANGUAGE : 'en').catch(console.error); }}
-                                    value={i18n.language === LOCAL_LANGUAGE}
+                                    onValueChange={(val) => { i18n.changeLanguage(val ? 'te' : 'en').catch(console.error); }}
+                                    value={i18n.language === 'te'}
                                 />
                             }
                         />
@@ -218,14 +215,6 @@ export default function Settings() {
                             label={t('settings.privacy_policy', 'Privacy Policy')}
                             sublabel={t('settings.privacy_policy_hint', 'Learn how your information is protected')}
                             onPress={() => Linking.openURL('https://schoolims.nexsyrus.com/privacy')}
-                            rightElement={chevron}
-                        />
-                        <SettingRow
-                            icon="document-text-outline"
-                            iconColor={D.semantic.info} iconBg={D.semantic.infoLight}
-                            label={isTelugu(i18n.language) ? 'గోప్యత మరియు సమ్మతి' : regionalText('Privacy and consent', i18n.language)}
-                            sublabel={isTelugu(i18n.language) ? 'సమ్మతి, WhatsApp మరియు డేటా అభ్యర్థనలు' : regionalText('Manage consent, WhatsApp, and data requests', i18n.language)}
-                            onPress={() => router.push('/Screen/privacy')}
                             rightElement={chevron}
                         />
                         <SettingRow
@@ -283,7 +272,7 @@ export default function Settings() {
                 {/* ── Version footer ── */}
                 <View style={styles.footer}>
                     <View style={styles.footerDot} />
-                    <Text style={styles.footerText}>{IS_REGIONAL ? APP_LABEL : 'Nexsyrus SchoolIMS'} · v{Constants.expoConfig?.version || '1.0.0'}</Text>
+                    <Text style={styles.footerText}>Nexsyrus SchoolIMS · v{Constants.expoConfig?.version || '1.0.0'}</Text>
                     <View style={styles.footerDot} />
                 </View>
 

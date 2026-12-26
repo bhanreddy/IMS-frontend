@@ -75,7 +75,6 @@ export default function StaffLayout() {
             <MaterialTopTabs.Screen name="payslip" options={hiddenScreenOptions} />
             <MaterialTopTabs.Screen name="profile" options={hiddenScreenOptions} />
             <MaterialTopTabs.Screen name="settings" options={hiddenScreenOptions} />
-            <MaterialTopTabs.Screen name="privacy" options={hiddenScreenOptions} />
             <MaterialTopTabs.Screen name="student-details" options={hiddenScreenOptions} />
             <MaterialTopTabs.Screen name="fine-request" options={{ ...hiddenScreenOptions, title: 'Fine request', headerShown: false } as any} />
             <MaterialTopTabs.Screen name="student-portfolio" options={hiddenScreenOptions} />

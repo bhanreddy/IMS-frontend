@@ -1,4 +1,3 @@
-import { APP_LABEL } from '@/src/config/appVariant';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -235,7 +234,7 @@ export function StudentQrPreviewModal({
               )}
               <Text style={styles.previewSchool}>{brand.name}</Text>
               <Text style={[styles.previewScanHint, { color: embedded ? primaryAccent : accountsPalette.primary }]}>
-                Open {APP_LABEL}, then scan to sign in
+                Open SchoolIMS, then scan to sign in
               </Text>
               <View style={styles.qrPreviewWrap}>
                 <QRCode value={credential.qrPayload} size={212} ecl="M" quietZone={24} />

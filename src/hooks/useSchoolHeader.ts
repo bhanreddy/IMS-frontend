@@ -1,4 +1,4 @@
-import { useSchoolBrand } from './useSchoolBrand';
+import { SCHOOL_NAME } from '../constants/school';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -7,11 +7,10 @@ import { useTranslation } from 'react-i18next';
  */
 export function useSchoolHeader() {
   const { t } = useTranslation();
-  const { name } = useSchoolBrand();
 
   return (subtitle?: string) => ({
     headerShown: true,
-    headerTitle: subtitle ? `${name} - ${subtitle}` : name,
+    headerTitle: subtitle ? `${SCHOOL_NAME} - ${subtitle}` : SCHOOL_NAME,
     headerBackTitle: t('common.back', 'Back'),
     headerShadowVisible: false,
     headerStyle: { backgroundColor: '#FFFFFF' },

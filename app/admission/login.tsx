@@ -1,6 +1,3 @@
-import { useTranslation } from 'react-i18next';
-import { regionalText } from '../../src/config/regionalText';
-import AdmissionSchoolGate from '../../src/components/admission/AdmissionSchoolGate';
 import React, { useState } from 'react';
 import {
   View,
@@ -17,20 +14,11 @@ import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAuth } from '../../src/hooks/useAuth';
-import { admissionService, type PublicFormConfigResponse } from '../../src/services/admissionService';
+import { AuthService } from '../../src/services/authService';
+import { admissionService } from '../../src/services/admissionService';
 import { showAlert } from '../../src/components/CustomAlert';
 
 export default function AdmissionLoginScreen() {
-  return <AdmissionSchoolGate>{(schoolId, config) =>
-    <AdmissionForm schoolId={schoolId} config={config} />
-  }</AdmissionSchoolGate>;
-}
-
-function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: PublicFormConfigResponse }) {
-  const { i18n } = useTranslation();
-  const label = (text: string) => regionalText(text, i18n.language);
-  const { signIn } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -59,7 +47,7 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
       // If user typed an Application Number, Enquiry Number, or Phone Number (no @)
       if (!targetEmail.includes('@')) {
         try {
-          const resolved = await admissionService.resolveIdentifier(targetEmail, schoolId);
+          const resolved = await admissionService.resolveIdentifier(targetEmail);
           if (resolved?.resolvedEmail) {
             targetEmail = resolved.resolvedEmail;
           } else {
@@ -74,7 +62,7 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
         }
       }
 
-      const result = await signIn(targetEmail, password, schoolId);
+      const result = await AuthService.signIn(targetEmail, password);
       if (result.error) {
         setErrorMessage(result.error);
         setLoading(false);
@@ -102,9 +90,9 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
           <View style={styles.iconCircle}>
             <Ionicons name="school-outline" size={32} color="#14B8A6" />
           </View>
-          <Text style={styles.headerTitle}>{config?.school.name || 'Admission Portal'}</Text>
+          <Text style={styles.headerTitle}>Admission Portal</Text>
           <Text style={styles.headerSubtitle}>
-            {label("Track your application, upload documents & schedule interviews")}
+            Track your application, upload documents & schedule interviews
           </Text>
         </View>
       </LinearGradient>
@@ -119,25 +107,25 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>{label("Applicant Sign In")}</Text>
+            <Text style={styles.cardTitle}>Applicant Sign In</Text>
             <Text style={styles.cardSubtitle}>
-              {label("Sign in with your registered Application No, Email, or Phone")}
+              Sign in with your registered Application No, Email, or Phone
             </Text>
 
             {errorMessage ? (
               <View style={styles.errorBox}>
                 <Ionicons name="alert-circle" size={20} color="#EF4444" />
-                <Text style={styles.errorText}>{label(errorMessage)}</Text>
+                <Text style={styles.errorText}>{errorMessage}</Text>
               </View>
             ) : null}
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>{label("Application No / Email / Phone")}</Text>
+              <Text style={styles.label}>Application No / Email / Phone</Text>
               <View style={styles.inputWrapper}>
                 <Ionicons name="person-outline" size={20} color="#64748B" style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
-                  placeholder={label("e.g. ADM-2026-00001 or parent@email.com")}
+                  placeholder="e.g. ADM-2026-00001 or parent@email.com"
                   placeholderTextColor="#94A3B8"
                   value={identifier}
                   onChangeText={(text) => {
@@ -151,12 +139,12 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>{label("Password")}</Text>
+              <Text style={styles.label}>Password</Text>
               <View style={styles.inputWrapper}>
                 <Ionicons name="lock-closed-outline" size={20} color="#64748B" style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
-                  placeholder={label("Enter your password")}
+                  placeholder="Enter your password"
                   placeholderTextColor="#94A3B8"
                   value={password}
                   onChangeText={(text) => {
@@ -196,7 +184,7 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
                   <>
-                    <Text style={styles.loginBtnText}>{label("Access Dashboard")}</Text>
+                    <Text style={styles.loginBtnText}>Access Dashboard</Text>
                     <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 6 }} />
                   </>
                 )}
@@ -205,17 +193,17 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
 
             <View style={styles.divider}>
               <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>{label("OR")}</Text>
+              <Text style={styles.dividerText}>OR</Text>
               <View style={styles.dividerLine} />
             </View>
 
             <TouchableOpacity
               style={styles.enquiryBtn}
-              onPress={() => router.push({ pathname: '/admission/enquiry', params: schoolId ? { school_id: String(schoolId) } : {} })}
+              onPress={() => router.push('/admission/enquiry')}
               activeOpacity={0.7}
             >
               <Ionicons name="document-text-outline" size={18} color="#0F766E" />
-              <Text style={styles.enquiryBtnText}>{label("Start New Admission / Enquiry")}</Text>
+              <Text style={styles.enquiryBtnText}>Start New Admission / Enquiry</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -225,7 +213,7 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
             >
               <Ionicons name="log-in-outline" size={16} color="#64748B" />
               <Text style={styles.schoolLoginLinkText}>
-                {label('Staff or Enrolled Student?')} <Text style={styles.linkBold}>{label("Go to School Login")}</Text>
+                Staff or Enrolled Student? <Text style={styles.linkBold}>Go to School Login</Text>
               </Text>
             </TouchableOpacity>
           </View>

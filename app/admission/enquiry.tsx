@@ -1,6 +1,3 @@
-import { useTranslation } from 'react-i18next';
-import { regionalText } from '../../src/config/regionalText';
-import AdmissionSchoolGate from '../../src/components/admission/AdmissionSchoolGate';
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -21,14 +18,6 @@ import { admissionService, type PublicFormConfigResponse, type DuplicateCheckRes
 import { showAlert } from '../../src/components/CustomAlert';
 
 export default function AdmissionEnquiryScreen() {
-  return <AdmissionSchoolGate>{(schoolId, config) =>
-    <AdmissionForm schoolId={schoolId} config={config} />
-  }</AdmissionSchoolGate>;
-}
-
-function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: PublicFormConfigResponse }) {
-  const { i18n } = useTranslation();
-  const label = (text: string) => regionalText(text, i18n.language);
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -60,7 +49,7 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
   const loadConfig = async () => {
     try {
       setLoading(true);
-      const data = config ?? await admissionService.getPublicFormConfig(schoolId);
+      const data = await admissionService.getPublicFormConfig();
       setFormConfig(data);
       if (data.classes?.length > 0) {
         setSelectedClassId(data.classes[0].id);
@@ -68,8 +57,8 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
     } catch (err: any) {
       showAlert({
         type: 'error',
-        title: label('Error'),
-        message: err?.message || label('Failed to load school admission configuration.'),
+        title: 'Error',
+        message: err?.message || 'Failed to load school admission configuration.',
       });
     } finally {
       setLoading(false);
@@ -82,7 +71,7 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
         const check = await admissionService.checkDuplicate({
           phone,
           studentFirstName: studentName,
-        }, schoolId);
+        });
         if (check.isPotentialDuplicate) {
           setDuplicateModal(check);
         }
@@ -96,8 +85,8 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
     if (!parentName.trim() || !studentName.trim() || !phone.trim()) {
       showAlert({
         type: 'warning',
-        title: label('Required Fields'),
-        message: label('Please provide parent name, student name, and mobile number.'),
+        title: 'Required Fields',
+        message: 'Please provide parent name, student name, and mobile number.',
       });
       return;
     }
@@ -115,7 +104,7 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
         notes,
         create_applicant_account: true,
         force_new: Boolean(duplicateModal),
-      }, schoolId);
+      });
 
       if (res.isPotentialDuplicate && res.duplicates) {
         setDuplicateModal(res.duplicates);
@@ -131,16 +120,16 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
       } else {
         showAlert({
           type: 'success',
-          title: label('Enquiry Received'),
-          message: label('Thank you! The school admission desk will reach out to you shortly.'),
+          title: 'Enquiry Received',
+          message: 'Thank you! The school admission desk will reach out to you shortly.',
         });
         resetForm();
       }
     } catch (err: any) {
       showAlert({
         type: 'error',
-        title: label('Submission Failed'),
-        message: err?.message || label('Could not submit enquiry. Please try again.'),
+        title: 'Submission Failed',
+        message: err?.message || 'Could not submit enquiry. Please try again.',
       });
     } finally {
       setSubmitting(false);
@@ -159,7 +148,7 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color="#4F46E5" />
-        <Text style={styles.loadingText}>{label("Loading admission portal...")}</Text>
+        <Text style={styles.loadingText}>Loading admission portal...</Text>
       </View>
     );
   }
@@ -173,15 +162,15 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
             <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
               <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => router.push({ pathname: '/admission/login', params: schoolId ? { school_id: String(schoolId) } : {} })} style={styles.loginLinkButton}>
-              <Text style={styles.loginLinkText}>{label("Applicant Sign In")}</Text>
+            <TouchableOpacity onPress={() => router.push('/admission/login')} style={styles.loginLinkButton}>
+              <Text style={styles.loginLinkText}>Applicant Sign In</Text>
               <Ionicons name="log-in-outline" size={18} color="#93C5FD" />
             </TouchableOpacity>
           </View>
           <Text style={styles.schoolName}>{formConfig?.school?.name || 'School Admission'}</Text>
-          <Text style={styles.heroTitle}>{label("Admission Enquiry & Registration")}</Text>
+          <Text style={styles.heroTitle}>Admission Enquiry & Registration</Text>
           <Text style={styles.heroSubtitle}>
-            {label('Academic Session')} {formConfig?.academicYear?.name || '2026–27'} • {label('Start your seamless digital application')}
+            Academic Session {formConfig?.academicYear?.name || '2026–27'} • Start your seamless digital application
           </Text>
         </LinearGradient>
 
@@ -190,22 +179,22 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
           <View style={styles.duplicateBanner}>
             <Ionicons name="alert-circle" size={24} color="#D97706" />
             <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={styles.duplicateTitle}>{label("Existing Application Detected")}</Text>
+              <Text style={styles.duplicateTitle}>Existing Application Detected</Text>
               <Text style={styles.duplicateDesc}>
-                {label('We found an existing record')} ({duplicateModal.matches[0]?.applicationNo || label('Active Application')}) {label('matching your phone number.')}
+                We found an existing record ({duplicateModal.matches[0]?.applicationNo || 'Active Application'}) matching your phone number.
               </Text>
               <View style={styles.duplicateActions}>
                 <TouchableOpacity
                   style={styles.continueAppBtn}
-                  onPress={() => router.push({ pathname: '/admission/login', params: schoolId ? { school_id: String(schoolId) } : {} })}
+                  onPress={() => router.push('/admission/login')}
                 >
-                  <Text style={styles.continueAppBtnText}>{label("Continue Existing Application")}</Text>
+                  <Text style={styles.continueAppBtnText}>Continue Existing Application</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.dismissBtn}
                   onPress={() => setDuplicateModal(null)}
                 >
-                  <Text style={styles.dismissBtnText}>{label("Create New")}</Text>
+                  <Text style={styles.dismissBtnText}>Create New</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -214,18 +203,18 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
 
         {/* Form Card */}
         <View style={styles.formCard}>
-          <Text style={styles.sectionHeader}>{label("Prospective Student Information")}</Text>
+          <Text style={styles.sectionHeader}>Prospective Student Information</Text>
 
-          <Text style={styles.inputLabel}>{label("Student Full Name *")}</Text>
+          <Text style={styles.inputLabel}>Student Full Name *</Text>
           <TextInput
             style={styles.input}
-            placeholder={label("e.g. Aarav Sharma")}
+            placeholder="e.g. Aarav Sharma"
             placeholderTextColor="#94A3B8"
             value={studentName}
             onChangeText={setStudentName}
           />
 
-          <Text style={styles.inputLabel}>{label("Applying for Grade / Class *")}</Text>
+          <Text style={styles.inputLabel}>Applying for Grade / Class *</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.classPickerScroll}>
             {formConfig?.classes?.map((c) => {
               const selected = selectedClassId === c.id;
@@ -236,25 +225,25 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
                   onPress={() => setSelectedClassId(c.id)}
                 >
                   <Text style={[styles.classChipText, selected && styles.classChipTextSelected]}>
-                    {label('Class')} {c.name}
+                    Class {c.name}
                   </Text>
                 </TouchableOpacity>
               );
             })}
           </ScrollView>
 
-          <Text style={[styles.sectionHeader, { marginTop: 24 }]}>{label("Parent / Guardian Details")}</Text>
+          <Text style={[styles.sectionHeader, { marginTop: 24 }]}>Parent / Guardian Details</Text>
 
-          <Text style={styles.inputLabel}>{label("Parent / Guardian Name *")}</Text>
+          <Text style={styles.inputLabel}>Parent / Guardian Name *</Text>
           <TextInput
             style={styles.input}
-            placeholder={label("e.g. Rajesh Sharma")}
+            placeholder="e.g. Rajesh Sharma"
             placeholderTextColor="#94A3B8"
             value={parentName}
             onChangeText={setParentName}
           />
 
-          <Text style={styles.inputLabel}>{label("Contact Mobile Number *")}</Text>
+          <Text style={styles.inputLabel}>Contact Mobile Number *</Text>
           <TextInput
             style={styles.input}
             placeholder="10-digit mobile number"
@@ -265,10 +254,10 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
             onBlur={handlePhoneBlur}
           />
 
-          <Text style={styles.inputLabel}>{label("Email Address (Optional)")}</Text>
+          <Text style={styles.inputLabel}>Email Address (Optional)</Text>
           <TextInput
             style={styles.input}
-            placeholder={label("parent@example.com")}
+            placeholder="parent@example.com"
             placeholderTextColor="#94A3B8"
             keyboardType="email-address"
             autoCapitalize="none"
@@ -276,7 +265,7 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
             onChangeText={setEmail}
           />
 
-          <Text style={styles.inputLabel}>{label("How did you hear about us?")}</Text>
+          <Text style={styles.inputLabel}>How did you hear about us?</Text>
           <View style={styles.sourceGrid}>
             {['Website', 'Word of Mouth', 'Referral', 'Social Media', 'Walk-in'].map((src) => {
               const selected = source === src;
@@ -287,17 +276,17 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
                   onPress={() => setSource(src)}
                 >
                   <Text style={[styles.sourceChipText, selected && styles.sourceChipTextSelected]}>
-                    {label(src)}
+                    {src}
                   </Text>
                 </TouchableOpacity>
               );
             })}
           </View>
 
-          <Text style={styles.inputLabel}>{label("Questions or Remarks")}</Text>
+          <Text style={styles.inputLabel}>Questions or Remarks</Text>
           <TextInput
             style={[styles.input, styles.textArea]}
-            placeholder={label("Any specific academic questions, transportation queries, or medical notes...")}
+            placeholder="Any specific academic questions, transportation queries, or medical notes..."
             placeholderTextColor="#94A3B8"
             multiline
             numberOfLines={3}
@@ -314,7 +303,7 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <>
-                <Text style={styles.submitButtonText}>{label("Submit Admission Enquiry")}</Text>
+                <Text style={styles.submitButtonText}>Submit Admission Enquiry</Text>
                 <Ionicons name="arrow-forward" size={20} color="#FFFFFF" style={{ marginLeft: 8 }} />
               </>
             )}
@@ -329,25 +318,25 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
             <View style={styles.successIconBubble}>
               <Ionicons name="checkmark-circle" size={54} color="#10B981" />
             </View>
-            <Text style={styles.modalTitle}>{label("Application Registered!")}</Text>
+            <Text style={styles.modalTitle}>Application Registered!</Text>
             <Text style={styles.modalSubtitle}>
-              {label("Your admission account has been created successfully. You can track application progress and submit documents anytime.")}
+              Your admission account has been created successfully. You can track application progress and submit documents anytime.
             </Text>
 
             <View style={styles.credentialBox}>
-              <Text style={styles.credentialLabel}>{label("Application Number:")}</Text>
+              <Text style={styles.credentialLabel}>Application Number:</Text>
               <Text style={styles.credentialValue}>{createdCredentials.applicationNo}</Text>
 
               {createdCredentials.email && (
                 <>
-                  <Text style={[styles.credentialLabel, { marginTop: 8 }]}>{label("Login User / Email:")}</Text>
+                  <Text style={[styles.credentialLabel, { marginTop: 8 }]}>Login User / Email:</Text>
                   <Text style={styles.credentialValue}>{createdCredentials.email}</Text>
                 </>
               )}
 
               {createdCredentials.password && (
                 <>
-                  <Text style={[styles.credentialLabel, { marginTop: 8 }]}>{label("Temporary Password:")}</Text>
+                  <Text style={[styles.credentialLabel, { marginTop: 8 }]}>Temporary Password:</Text>
                   <Text style={styles.credentialValue}>{createdCredentials.password}</Text>
                 </>
               )}
@@ -357,10 +346,10 @@ function AdmissionForm({ schoolId, config }: { schoolId?: number; config?: Publi
               style={styles.modalActionBtn}
               onPress={() => {
                 setCreatedCredentials(null);
-                router.push({ pathname: '/admission/login', params: schoolId ? { school_id: String(schoolId) } : {} });
+                router.push('/admission/login');
               }}
             >
-              <Text style={styles.modalActionBtnText}>{label("Proceed to Admission Dashboard")}</Text>
+              <Text style={styles.modalActionBtnText}>Proceed to Admission Dashboard</Text>
               <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 6 }} />
             </TouchableOpacity>
           </View>

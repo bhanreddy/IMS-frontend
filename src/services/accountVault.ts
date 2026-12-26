@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { SecureTokenStore, getBackupRefreshToken } from './secureTokenStore';
 import { AuthSession, ValidatedUser } from '../types/auth';
+import { SCHOOL_ID } from '../constants/school';
 import { disableFingerprintForAccount } from './biometricService';
 
 /**
@@ -512,7 +513,6 @@ export async function addAccount(account: VaultAccount): Promise<void> {
 export async function removeAccount(userId: string): Promise<void> {
   await ensureMigrated();
   const accounts = await _readAccounts();
-  const removed = accounts.find((a) => a.userId === userId);
   const next = accounts.filter((a) => a.userId !== userId);
   await _writeAccounts(next);
 
@@ -529,7 +529,7 @@ export async function removeAccount(userId: string): Promise<void> {
   // "remove saved login" UI both reach it), so it is where the account's
   // fingerprint opt-in record is dropped. Scoped to this userId — siblings
   // keep their own opt-in.
-  const biometricRemoved = removed && await disableFingerprintForAccount(removed.validatedUser.schoolId, userId);
+  const biometricRemoved = await disableFingerprintForAccount(Number(accounts.find(a => a.userId === userId)?.validatedUser?.schoolId) || SCHOOL_ID, userId);
   if (!biometricRemoved && __DEV__) {
     console.warn('[accountVault] fingerprint cleanup failed for removed account');
   }

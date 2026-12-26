@@ -40,8 +40,7 @@ import { schoolStoriesService, type SchoolStoryAuthor } from '../../src/services
 import { schoolHeroSlidesService, type HeroSlideItem } from '../../src/services/schoolHeroSlidesService';
 import { accountsPalette, getDashboardTokens, type DashboardTokens } from '../../src/styles/clayTokens';
 import { Springs } from '../../src/utils/motion';
-import { schoolColorWithAlpha } from '../../src/constants/schoolConfig';
-import { useSchoolBrand } from '../../src/hooks/useSchoolBrand';
+import { SCHOOL_CONFIG, schoolColorWithAlpha } from '../../src/constants/schoolConfig';
 import { usePopupUnreadCount } from '../../src/features/popups/popupUnreadStore';
 
 const IS_WEB = Platform.OS === 'web';
@@ -1808,7 +1807,6 @@ function mapDashboardTransactions(rows: any[]) {
 
 // ─── Main AccountsDashboard Component ─────────────────────────────────────────
 export default function AccountsDashboard() {
-  const { name: schoolName } = useSchoolBrand();
   const router = useRouter();
   const { t } = useTranslation();
   const { user, role } = useAuth();
@@ -2066,7 +2064,7 @@ export default function AccountsDashboard() {
         <AccountsHero
           firstName={firstName}
           roleLine={roleLine}
-          chipLabel={schoolName}
+          chipLabel={SCHOOL_CONFIG.name}
           photoUrl={user?.photoUrl}
           pendingDues={stats?.pendingDuesRaw || 0}
           todaysCollection={stats?.todaysCollectionRaw || 0}

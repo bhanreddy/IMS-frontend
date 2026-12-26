@@ -1,4 +1,3 @@
-import { APP_LOGO } from '../../src/config/appLogo';
 import { TourTarget, TourScrollView } from '@/src/features/app-tour';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -18,6 +17,11 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
+import {
+  activeSelection, currentYear, readSelection, StudentsBanner, type StudentLinks,
+  UnavailableStudentLink, useStudentLinks,
+} from '../../src/features/student-shortcuts/links';
+import type { Student } from '../../src/types/models';
 import AdminHeader from '../../src/components/AdminHeader';
 import AppTextInput from '../../src/components/AppTextInput';
 import LogoLoader from '../../src/components/LogoLoader';
@@ -302,7 +306,7 @@ async function resolveProgressReportLogo(remoteLogoUrl?: string | null): Promise
     const encoded = await toBase64Uri(remote);
     if (encoded) return encoded;
   }
-  return (await bundledAssetToBase64Uri(APP_LOGO)) ?? '';
+  return (await bundledAssetToBase64Uri(SCHOOL_CONFIG.logo as number)) ?? '';
 }
 
 function applyClassRanks(
@@ -330,6 +334,13 @@ function applyClassRanks(
 }
 
 export default function ProgressReportGenerator() {
+  const links = useStudentLinks('W02');
+  if (links.contextual && links.loading) return <LogoLoader />;
+  if (links.invalid) return <UnavailableStudentLink />;
+  return <ProgressReports key={links.key} links={links} />;
+}
+
+function ProgressReports({ links }: { links: StudentLinks }) {
   const { isDark } = useTheme();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -343,14 +354,17 @@ export default function ProgressReportGenerator() {
 
   const [reportType, setReportType] = useState<ProgressReportType>('direct');
   const [printLayout, setPrintLayout] = useState<ProgressReportLayout>('normal');
-  const [scope, setScope] = useState<ReportScope>('class');
+  const [scope, setScope] = useState<ReportScope>(links.selection ? 'student' : 'class');
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
   const [schoolProfile, setSchoolProfile] = useState<SchoolProfile | null>(null);
   const [rankingMethod, setRankingMethod] = useState<ResultRankingMethod>('competition');
   const [rankingSaving, setRankingSaving] = useState(false);
   const [studentQuery, setStudentQuery] = useState('');
   const [studentReport, setStudentReport] = useState<StudentReportRecord | null>(null);
-  const [studentLoading, setStudentLoading] = useState(false);
+  const [studentLoading, setStudentLoading] = useState(!!links.selection);
+  const [unavailable, setUnavailable] = useState(false);
+  const [reportTarget, setReportTarget] = useState<ReturnType<typeof activeSelection>>();
+  const studentRequest = React.useRef(0);
   const [years, setYears] = useState<AcademicYear[]>([]);
   const [mappings, setMappings] = useState<ClassSection[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
@@ -383,34 +397,6 @@ export default function ProgressReportGenerator() {
     () => mappings.filter((item) => item.class_id === selectedClassId),
     [mappings, selectedClassId],
   );
-
-  useEffect(() => {
-    let active = true;
-    Promise.all([
-      SchoolSettingsService.getSettings().catch(() => null),
-      SchoolService.getProfile().catch(() => null),
-      ClassService.getAcademicYears(),
-      ClassService.getCurrentAcademicYear().catch(() => null),
-    ])
-      .then(async ([settings, profile, academicYears, currentYear]) => {
-        if (!active) return;
-        setSchoolSettings(settings);
-        setSchoolProfile(profile);
-        const savedRanking = settings?.result_ranking_method;
-        setRankingMethod(
-          savedRanking === 'attendance_tiebreak' || savedRanking === 'dense'
-            ? savedRanking
-            : 'competition',
-        );
-        setYears(academicYears);
-        const yearId = currentYear?.id || academicYears[0]?.id || '';
-        if (yearId) await loadYear(yearId);
-      })
-      .catch(() => alertCompat('Unable to load report setup', 'Please refresh and try again.'));
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const loadYear = async (yearId: string) => {
     setSelectedYearId(yearId);
@@ -450,28 +436,112 @@ export default function ProgressReportGenerator() {
     secondary: colors.secondary,
   });
 
+  const showIndividualReport = React.useCallback(async (student: Student, request: number, year?: AcademicYear) => {
+    const payload = year
+      ? await StudentService.getResults(student.id, year.id, { silent: true, transportIdentity: links.identity })
+      : await StudentService.getResults(student.id);
+    if (request !== studentRequest.current) return;
+    const placement = student.current_enrollment;
+    if (year && (payload?.student?.id !== student.id || payload.academic_year !== year.code
+      || payload.student.section_name !== placement?.section_name
+      || payload.student.class_name !== placement?.class_name)) {
+      throw new Error('Report context changed.');
+    }
+    const mapped = mapStudent(student, payload);
+    if (!mapped.exams.length) throw new Error('This student has no assessment results yet.');
+    setReportTarget(payload?.student?.id === student.id && payload.academic_year === placement?.academic_year
+      ? activeSelection(student) : undefined);
+    setStudentReport(mapped);
+  }, [links.identity]);
+
+  const loadSelectedReport = React.useCallback(async (target: NonNullable<StudentLinks['selection']>, academicYears: AcademicYear[]) => {
+    const request = ++studentRequest.current;
+    try {
+      const year = currentYear(academicYears);
+      if (!year || year.id !== target.academicYearId) throw new Error('Year unavailable.');
+      const [student, enrollments] = await Promise.all([
+        readSelection(target, links.identity),
+        StudentService.getEnrollments(target.studentId, { silent: true, transportIdentity: links.identity }),
+      ]);
+      if (request !== studentRequest.current) return;
+      const active = enrollments.filter(row => row.academic_year_id === year.id && row.status === 'active');
+      if (student.current_enrollment?.academic_year !== year.code || active.length !== 1
+        || active[0].id !== student.current_enrollment.id) throw new Error('Ambiguous enrolment.');
+      await showIndividualReport(student, request, year);
+    } catch {
+      if (request === studentRequest.current) setUnavailable(true);
+    } finally {
+      if (request === studentRequest.current) setStudentLoading(false);
+    }
+  }, [links.identity, showIndividualReport]);
+
+  useEffect(() => {
+    let active = true;
+    let selectionStarted = false;
+    const cancelRequest = () => { studentRequest.current++; };
+    Promise.all([
+      SchoolSettingsService.getSettings().catch(() => null),
+      SchoolService.getProfile().catch(() => null),
+      ClassService.getAcademicYears(links.selection ? { transportIdentity: links.identity, silent: true } : undefined),
+      links.selection ? null : ClassService.getCurrentAcademicYear().catch(() => null),
+    ])
+      .then(async ([settings, profile, academicYears, defaultYear]) => {
+        if (!active) return;
+        setSchoolSettings(settings);
+        setSchoolProfile(profile);
+        const savedRanking = settings?.result_ranking_method;
+        setRankingMethod(
+          savedRanking === 'attendance_tiebreak' || savedRanking === 'dense'
+            ? savedRanking
+            : 'competition',
+        );
+        setYears(academicYears);
+        const yearId = (links.selection ? currentYear(academicYears) : defaultYear)?.id || academicYears[0]?.id;
+        if (links.selection) {
+          selectionStarted = true;
+          void loadSelectedReport(links.selection, academicYears);
+        }
+        if (yearId) await loadYear(yearId);
+      })
+      .catch(() => {
+        if (!active) return;
+        if (links.selection && !selectionStarted) {
+          setUnavailable(true);
+          setStudentLoading(false);
+        } else alertCompat('Unable to load report setup', 'Please refresh and try again.');
+      });
+    return () => {
+      active = false;
+      cancelRequest();
+    };
+  }, [links.selection, links.identity, loadSelectedReport]);
+
   const searchStudent = async () => {
+    if (studentLoading) return;
     if (!studentQuery.trim()) {
       alertCompat('Find a student', 'Enter an admission number, roll number or student name.');
       return;
     }
+    const request = ++studentRequest.current;
     setStudentLoading(true);
     setStudentReport(null);
+    setUnavailable(false);
+    setReportTarget(undefined);
     try {
       const matches = await StudentService.search(studentQuery.trim(), 8, { lifecycle: 'all' });
-      const exact = matches.find(
-        (item: any) => String(item.admission_no || '').toLowerCase() === studentQuery.trim().toLowerCase(),
+      if (request !== studentRequest.current) return;
+      const exact = matches.filter(
+        (item) => String(item.admission_no || '').toLowerCase() === studentQuery.trim().toLowerCase(),
       );
-      const student = exact || matches[0];
-      if (!student) throw new Error('No matching student was found.');
-      const payload = await StudentService.getResults(student.id);
-      const mapped = mapStudent(student, payload);
-      if (!mapped.exams.length) throw new Error('This student has no assessment results yet.');
-      setStudentReport(mapped);
+      if (!matches.length) throw new Error('No matching student was found.');
+      if (exact.length !== 1 && matches.length > 1) throw new Error('Multiple students match. Enter the admission number.');
+      await showIndividualReport(exact[0] || matches[0], request);
     } catch (error: any) {
-      alertCompat('Student report unavailable', error?.message || 'Could not load the student report.');
+      if (request === studentRequest.current) {
+        alertCompat('Student report unavailable', error?.message || 'Could not load the student report.');
+      }
     } finally {
-      setStudentLoading(false);
+      if (request === studentRequest.current) setStudentLoading(false);
     }
   };
 
@@ -624,6 +694,9 @@ export default function ProgressReportGenerator() {
   const selectedClass = classes.find((item) => item.class_id === selectedClassId);
   const selectedSection = sections.find((item) => item.section_id === selectedSectionId);
   const selectedExam = exams.find((item) => item.id === selectedExamId);
+  const verifiedYear = currentYear(years);
+  const focusedReport = scope === 'student' && studentReport ? reportTarget : undefined;
+  const linkedReport = links.contextual && scope === 'student' ? studentReport : null;
   const selectedYear = years.find((item) => item.id === selectedYearId);
   const selectedFilterCount = [
     selectedYearId,
@@ -676,6 +749,18 @@ export default function ProgressReportGenerator() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.content}>
+          {verifiedYear && !studentLoading && !rankingSaving && !batchLoading
+            && (scope !== 'student' || !studentReport || (focusedReport?.academicYearId === verifiedYear.id
+              && focusedReport.yearCode === verifiedYear.code)) && (
+            <StudentsBanner links={links} action="W02" target={focusedReport}
+              dirty={!!studentQuery || !!selectedClassId || !!selectedExamId || selectedYearId !== verifiedYear.id
+                || reportType !== 'direct' || printLayout !== 'normal'} />
+          )}
+          {unavailable && (
+            <Text accessibilityRole="alert" style={styles.sectionTitle}>
+              No report available for this student and year. Check the selection or use Find a student.
+            </Text>
+          )}
           <Animated.View entering={FadeIn.duration(240)} style={styles.heroShell}>
             <LinearGradient
               colors={
@@ -693,10 +778,12 @@ export default function ProgressReportGenerator() {
                   <Ionicons name="ribbon-outline" size={22} color="#fff" />
                 </View>
                 <View style={styles.heroCopy}>
-                  <Text style={styles.eyebrow}>PREMIUM TWO-UP REPORTS</Text>
-                  <Text style={styles.title}>Beautiful reports, ready in minutes</Text>
+                  <Text style={styles.eyebrow}>{linkedReport ? 'INDIVIDUAL PROGRESS REPORT' : 'PREMIUM TWO-UP REPORTS'}</Text>
+                  <Text style={styles.title}>{linkedReport ? linkedReport.name : 'Beautiful reports, ready in minutes'}</Text>
                   <Text style={styles.subtitle}>
-                    Select the format, choose who to include, preview, and print two cards on every A4 page.
+                    {linkedReport
+                      ? `${linkedReport.classLabel} · Roll ${linkedReport.rollNo} · ${linkedReport.academicYear}`
+                      : 'Select the format, choose who to include, preview, and print two cards on every A4 page.'}
                   </Text>
                 </View>
               </View>

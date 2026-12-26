@@ -1,4 +1,3 @@
-import { useSchoolBrand } from '@/src/hooks/useSchoolBrand';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, Platform } from 'react-native';
 import Animated, {
@@ -16,7 +15,7 @@ import { useAuth } from '../hooks/useAuth';
 import { usePermissions } from '../hooks/usePermissions';
 import { accountsCardHover, accountsHoverChip } from './accounts/AccountsHoverStyles';
 import { accountsPalette } from '../styles/clayTokens';
-
+import { SCHOOL_NAME } from '../constants/school';
 import {
   DASHBOARD_SIDEBAR_COLLAPSED,
   DASHBOARD_SIDEBAR_EXPANDED,
@@ -246,7 +245,6 @@ export default function AccountsWebSidebar({
 }: AccountsWebSidebarProps) {
   const { isDark } = useTheme();
   const pathname = usePathname();
-  const { name: schoolName } = useSchoolBrand();
   const router = useRouter();
   const { signOut } = useAuth();
   const { hasPermission } = usePermissions();
@@ -347,7 +345,7 @@ export default function AccountsWebSidebar({
             {!collapsed ? (
               <View style={styles.brandTextWrap}>
                 <Text style={styles.brandName} numberOfLines={1}>
-                  {schoolName}
+                  {SCHOOL_NAME || 'SchoolIMS'}
                 </Text>
                 <View style={styles.brandSubRow}>
                   <View style={styles.brandLiveDot} />

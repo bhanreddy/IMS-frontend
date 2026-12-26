@@ -1,4 +1,3 @@
-import { dateLocale as indiaLocale } from '@/src/config/appVariant';
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -32,7 +31,7 @@ export const CalendarDayView: React.FC<Props> = ({
   const { width } = useWindowDimensions();
   const compact = width < 768;
   const styles = React.useMemo(() => getStyles(theme, isDark, compact), [theme, isDark, compact]);
-  const locale = indiaLocale(i18n.language);
+  const locale = i18n.language?.startsWith('te') ? 'te-IN' : 'en-IN';
   const parts = formatDayParts(selectedDate, locale);
   const relative =
     parts.relativeKey === 'today'

@@ -1,4 +1,3 @@
-import { IS_REGIONAL } from '@/src/config/appVariant';
 import { FlatSurfaceContext, useFlatSurface } from '../contexts/SurfaceAppearanceContext';
 import { useSurfaceStyleMap } from '../theme/surfaceStyles';
 import { StatusBar } from 'expo-status-bar';
@@ -34,7 +33,7 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 
-import { useSchoolBrand } from '../hooks/useSchoolBrand';
+import { SCHOOL_NAME } from '../constants/school';
 import {
   SCHOOL_CONFIG,
   schoolColorWithAlpha,
@@ -475,7 +474,8 @@ function MobileHeaderRibbon() {
   const { width } = useWindowDimensions();
   const [bannerHeight, setBannerHeight] = useState(0);
 
-  const { name: schoolName, logo, onLogoError, tagline } = useSchoolBrand();
+  const schoolName = SCHOOL_NAME || SCHOOL_CONFIG.name;
+  const tagline = SCHOOL_CONFIG.tagline?.trim() || '';
 
   return (
     <View
@@ -511,7 +511,7 @@ function MobileHeaderRibbon() {
         >
           <View style={headerStyles.logoFrame}>
             <Image
-              source={logo} onError={onLogoError}
+              source={SCHOOL_CONFIG.logo}
               style={headerStyles.logo}
               resizeMode="contain"
             />
@@ -523,7 +523,7 @@ function MobileHeaderRibbon() {
             </Text>
             {tagline ? (
               <Text style={headerStyles.tagline} numberOfLines={1}>
-                {tagline}
+                {formatTaglineQuotes(tagline)}
               </Text>
             ) : null}
           </View>
@@ -712,8 +712,23 @@ function StaticLetterheadRibbon() {
   const isDriverPortal = pathname.includes('/driver');
   const isSlimLetterhead = isDriverPortal || !shouldUseFullLetterhead(pathname);
 
-  const { name: schoolName, logo, onLogoError, tagline, address, phone, email } = useSchoolBrand();
-  const motto = SCHOOL_CONFIG.motto;
+  const schoolName =
+    SCHOOL_NAME || SCHOOL_CONFIG.name;
+
+  const tagline =
+    SCHOOL_CONFIG.tagline?.trim() || '';
+
+  const motto =
+    SCHOOL_CONFIG.motto?.trim() || '';
+
+  const address =
+    SCHOOL_CONFIG.address?.trim() || '';
+
+  const phone =
+    SCHOOL_CONFIG.contact?.trim() || '';
+
+  const email =
+    SCHOOL_CONFIG.email?.trim() || '';
 
   const compactInfo = width < 720 || isSlimLetterhead;
   const titleFallbackWidth = isSlimLetterhead
@@ -790,7 +805,7 @@ function StaticLetterheadRibbon() {
           >
             <View style={[styles.logoFrame, isSlimLetterhead && styles.logoFrameDriver]}>
               <Image
-                source={logo} onError={onLogoError}
+                source={SCHOOL_CONFIG.logo}
                 style={[styles.logo, isSlimLetterhead && styles.logoDriver]}
                 resizeMode="contain"
               />

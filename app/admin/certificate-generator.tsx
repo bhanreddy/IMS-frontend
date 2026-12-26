@@ -25,9 +25,7 @@ import { FeeService } from '@/src/services/feeService';
 import { SchoolSettingsService, SchoolSettings } from '@/src/services/schoolSettingsService';
 import { AcademicYearService } from '@/src/services/academicYearService';
 import { SCHOOL_CONFIG, SCHOOL_RECOGNITION_LINE } from '@/src/constants/schoolConfig';
-import { SCHOOL_ID, SCHOOL_LOGO } from '@/src/constants/school';
-import { resolveApiAssetUrl } from '@/src/utils/toBase64Uri';
-import { escapeHtml } from '@/src/utils/pdfGenerator';
+import { SCHOOL_ID } from '@/src/constants/school';
 import { RELIGIONS, STUDENT_CATEGORIES } from '@/src/constants/references';
 import { useTheme } from '../../src/hooks/useTheme';
 import { useAccountsWebChrome } from '../../src/contexts/AccountsWebChromeContext';
@@ -111,7 +109,7 @@ function mapSchoolSettings(settings: Partial<SchoolSettings>): SchoolProfile {
     affiliation: settings.school_affiliation?.trim() || '',
     recognition: settings.school_recognition?.trim() || '',
     medium: settings.school_medium?.trim() || '',
-    logoUrl: settings.school_logo_url || SCHOOL_LOGO,
+    logoUrl: settings.school_logo_url || '',
     principal: settings.school_principal || 'Head Master',
   };
 }
@@ -207,9 +205,9 @@ function resolveCertificateRecognitionLine(school: SchoolProfile): string {
   return hasOfficialValue(SCHOOL_RECOGNITION_LINE) ? SCHOOL_RECOGNITION_LINE.trim() : '';
 }
 
-function resolveSchoolLogoSource(school: SchoolProfile) {
-  const uri = resolveApiAssetUrl(school.logoUrl);
-  return uri ? { uri } : SCHOOL_CONFIG.logo;
+function resolveSchoolLogoSource(_school: SchoolProfile) {
+  // Bundled crest is circular and high-res; settings uploads are often square pads.
+  return SCHOOL_CONFIG.logo;
 }
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -2461,7 +2459,7 @@ function buildCertificateHTML(
   const today = formatDDMMYYYY(new Date());
   const title = isTC ? 'SCHOOL RECORD SHEET' : 'BONAFIDE & CONDUCT CERTIFICATE';
   const logoImg = logoDataUri
-    ? `<img src="${escapeHtml(logoDataUri)}" alt="School logo" class="header-logo-img" />`
+    ? `<img src="${logoDataUri}" alt="School logo" class="header-logo-img" />`
     : '';
   const pronouns = genderPronouns(studentData.genderId);
   const affiliationLine = hasOfficialValue(school.affiliation) ? school.affiliation.trim() : '';
@@ -2623,7 +2621,7 @@ function buildCertificateHTML(
             <div class="tc-a4-filigree-i tl"></div><div class="tc-a4-filigree-i tr"></div>
             <div class="tc-a4-filigree-i bl"></div><div class="tc-a4-filigree-i br"></div>
             <div class="tc-a4-linen">
-              ${logoDataUri ? `<div class="tc-a4-watermark"><img src="${escapeHtml(logoDataUri)}" alt="" /></div>` : ''}
+              ${logoDataUri ? `<div class="tc-a4-watermark"><img src="${logoDataUri}" alt="" /></div>` : ''}
               <div class="tc-a4-header-band">
                 <div class="tc-a4-header-accent"></div>
                 <div class="tc-a4-header">
@@ -2676,7 +2674,7 @@ function buildCertificateHTML(
 
   const tcHalfBlock = `
       <div class="tc-half-frame">
-        ${logoDataUri ? `<div class="tc-half-watermark"><img src="${escapeHtml(logoDataUri)}" alt="" /></div>` : ''}
+        ${logoDataUri ? `<div class="tc-half-watermark"><img src="${logoDataUri}" alt="" /></div>` : ''}
         ${tcRowsHalf}
         <div class="footer footer-compact">
           <div><div>Date: ${today}</div></div>
@@ -2980,7 +2978,7 @@ function buildCertificateHTML(
     }
   </style></head><body>
   <div class="certificate-print-root">
-    ${logoDataUri ? `<div class="certificate-watermark"><img src="${escapeHtml(logoDataUri)}" alt="" /></div>` : ''}
+    ${logoDataUri ? `<div class="certificate-watermark"><img src="${logoDataUri}" alt="" /></div>` : ''}
     <div class="page-content">
       ${isTC ? (isHalfTc ? tcHalfBlock : tcA4Block) : bonafideBody}
     </div>
@@ -3239,7 +3237,7 @@ function IssuedTcSchoolCopyCard({
         const element = resolveCertificateElement(printRef);
         await printCertificateElement(element, 'TC');
       } else {
-        const logoDataUri = await getLogoDataUri(schoolForDoc.logoUrl);
+        const logoDataUri = await getLogoDataUri();
         const html = buildCertificateHTML(
           snapshot.studentData,
           snapshot.tcFields,
@@ -3274,7 +3272,7 @@ function IssuedTcSchoolCopyCard({
         const element = resolveCertificateElement(printRef);
         await downloadCertificatePdf(element, 'TC', fileName);
       } else {
-        const logoDataUri = await getLogoDataUri(schoolForDoc.logoUrl);
+        const logoDataUri = await getLogoDataUri();
         const html = buildCertificateHTML(
           snapshot.studentData,
           snapshot.tcFields,
@@ -3908,7 +3906,7 @@ export default function CertificateGenerator() {
         const element = resolveCertificateElement(certificateRef);
         await printCertificateElement(element, pdfFormat);
       } else {
-        const logoDataUri = await getLogoDataUri(schoolProfile.logoUrl);
+        const logoDataUri = await getLogoDataUri();
         const html = buildCertificateHTML(
           studentData, tcFields, selectedType, serialNo, logoDataUri, schoolProfile, tcLayout, bonafideHeaderTheme,
         );
@@ -3945,7 +3943,7 @@ export default function CertificateGenerator() {
         const element = resolveCertificateElement(certificateRef);
         await downloadCertificatePdf(element, pdfFormat, fileName);
       } else {
-        const logoDataUri = await getLogoDataUri(schoolProfile.logoUrl);
+        const logoDataUri = await getLogoDataUri();
         const html = buildCertificateHTML(
           studentData, tcFields, selectedType, serialNo, logoDataUri, schoolProfile, tcLayout, bonafideHeaderTheme,
         );

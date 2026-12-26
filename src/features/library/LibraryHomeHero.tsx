@@ -3,12 +3,11 @@ import { useRouter } from 'expo-router';
 import StaffHero from '../../components/staff-hero/StaffHero';
 import { useAuth } from '../../hooks/useAuth';
 import { usePersistedSWR } from '../../hooks/usePersistedSWR';
-import { useSchoolBrand } from '../../hooks/useSchoolBrand';
+import { SCHOOL_CONFIG } from '../../constants/schoolConfig';
 import { schoolHeroSlidesService } from '../../services/schoolHeroSlidesService';
 import { schoolStoriesService } from '../../services/schoolStoriesService';
 
 export default function LibraryHomeHero() {
-  const { name: schoolName } = useSchoolBrand();
   const { user } = useAuth();
   const router = useRouter();
   const { data: slides } = usePersistedSWR({
@@ -23,7 +22,7 @@ export default function LibraryHomeHero() {
   return <StaffHero
     firstName={user?.displayName?.split(' ')[0] || 'Librarian'}
     roleLine="Librarian"
-    chipLabel={schoolName}
+    chipLabel={SCHOOL_CONFIG.name}
     photoUrl={user?.photoUrl}
     welcomeText="Where Every Reader Finds Their Next Chapter"
     slides={slides ?? []}

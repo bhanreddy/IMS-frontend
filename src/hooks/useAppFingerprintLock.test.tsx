@@ -1,5 +1,6 @@
 /* eslint-disable import/first, @typescript-eslint/no-require-imports */
 jest.mock('./useAuth', () => ({ useAuth: jest.fn() }));
+jest.mock('../constants/school', () => ({ SCHOOL_ID: 12 }));
 jest.mock('../services/biometricService', () => ({
   getFingerprintOptInState: jest.fn(),
   isFingerprintPlatformSupported: jest.fn(() => true),
@@ -21,7 +22,7 @@ const { act } = renderer;
 let lock: ReturnType<typeof useAppFingerprintLock>;
 let appStateEvent: (state: AppStateStatus) => void;
 let root: { unmount: () => void; update: (element: React.ReactElement) => void } | undefined;
-const auth = { user: { userId: 'staff-1', schoolId: 12, role: { code: 'staff' } }, authChecked: true, signOutKeepAccount: jest.fn() };
+const auth = { user: { userId: 'staff-1', role: { code: 'staff' } }, authChecked: true, signOutKeepAccount: jest.fn() };
 function Probe() { lock = useAppFingerprintLock(); return null; }
 async function mount() { await act(async () => { root = renderer.create(<Probe />); }); }
 

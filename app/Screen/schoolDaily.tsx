@@ -1,4 +1,3 @@
-import { APP_LABEL } from '@/src/config/appVariant';
 import { TourTarget, TourScrollView } from '@/src/features/app-tour';
 import React, { useState, useEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
 import {
@@ -169,7 +168,7 @@ export default function SchoolDailyScreen() {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       await Share.share({
         title: item.headline || item.title,
-        message: `${item.headline || item.title}\n\n${item.summary || ''}\n\nRead more on ${APP_LABEL} Daily`,
+        message: `${item.headline || item.title}\n\n${item.summary || ''}\n\nRead more on SchoolIMS Daily`,
         url: item.source_url || undefined,
       });
       void contentService.recordEngagement({
@@ -541,7 +540,7 @@ export default function SchoolDailyScreen() {
               {/* Source & Timestamp */}
               <View style={styles.readerSourceRow}>
                 <Text style={styles.readerSourceText}>
-                  Source: <Text style={styles.readerSourceBold}>{selectedArticle.source_name || `${APP_LABEL} Desk`}</Text>
+                  Source: <Text style={styles.readerSourceBold}>{selectedArticle.source_name || 'SchoolIMS Desk'}</Text>
                 </Text>
                 {selectedArticle.source_url && (
                   <TouchableOpacity

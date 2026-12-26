@@ -1,4 +1,3 @@
-import { offlineKey } from './offlineScope';
 /**
  * SchoolIMS — OMR Offline Queue
  * Persists captured sheets locally and syncs idempotently when connectivity returns.
@@ -62,7 +61,7 @@ class OmrOfflineQueueManager {
 
   public async getQueue(): Promise<QueuedOmrScan[]> {
     try {
-      const raw = await AsyncStorage.getItem(offlineKey(OMR_QUEUE_STORAGE_KEY));
+      const raw = await AsyncStorage.getItem(OMR_QUEUE_STORAGE_KEY);
       return raw ? JSON.parse(raw) : [];
     } catch {
       return [];
@@ -86,7 +85,6 @@ class OmrOfflineQueueManager {
     qualityScore?: string;
     clientScanId?: string;
   }): Promise<QueuedOmrScan> {
-    const key = offlineKey(OMR_QUEUE_STORAGE_KEY);
     const item: QueuedOmrScan = {
       clientScanId: scanData.clientScanId || newClientScanId(),
       omrExamId: scanData.omrExamId,
@@ -104,7 +102,7 @@ class OmrOfflineQueueManager {
 
     const queue = await this.getQueue();
     const next = [...queue.filter((row) => row.clientScanId !== item.clientScanId), item].slice(-MAX_QUEUE_ITEMS);
-    await AsyncStorage.setItem(key, JSON.stringify(next));
+    await AsyncStorage.setItem(OMR_QUEUE_STORAGE_KEY, JSON.stringify(next));
     await this.notifyListeners();
 
     const net = await NetInfo.fetch();
@@ -120,7 +118,6 @@ class OmrOfflineQueueManager {
       return { synced: 0, failed: 0 };
     }
 
-    const key = offlineKey(OMR_QUEUE_STORAGE_KEY);
     const queue = await this.getQueue();
     if (queue.length === 0) {
       return { synced: 0, failed: 0 };
@@ -137,7 +134,6 @@ class OmrOfflineQueueManager {
     });
 
     for (const [examId, items] of examGroups.entries()) {
-      if (key !== offlineKey(OMR_QUEUE_STORAGE_KEY)) { remaining.push(...items); continue; }
       try {
         const payload = {
           omr_exam_id: examId,
@@ -177,7 +173,7 @@ class OmrOfflineQueueManager {
     }
 
     try {
-      await AsyncStorage.setItem(key, JSON.stringify(remaining));
+      await AsyncStorage.setItem(OMR_QUEUE_STORAGE_KEY, JSON.stringify(remaining));
       await this.notifyListeners();
     } catch {}
 
@@ -186,7 +182,7 @@ class OmrOfflineQueueManager {
   }
 
   public async clearQueue(): Promise<void> {
-    await AsyncStorage.removeItem(offlineKey(OMR_QUEUE_STORAGE_KEY));
+    await AsyncStorage.removeItem(OMR_QUEUE_STORAGE_KEY);
     await this.notifyListeners();
   }
 }

@@ -1,5 +1,3 @@
-import { IS_REGIONAL } from '../config/appVariant';
-import { getSchoolScope } from '../constants/school';
 import { Q } from '@nozbe/watermelondb';
 import * as Crypto from 'expo-crypto';
 import database from './index';
@@ -65,12 +63,9 @@ export class MutationQueueManager {
    */
   static async getNextBatch(limit = 25): Promise<MutationQueueItem[]> {
     const now = Date.now();
-    const { schoolId, userId } = getSchoolScope();
-    if (IS_REGIONAL && (!schoolId || !userId)) return [];
     return await database.collections
       .get<MutationQueueItem>('mutation_queue')
       .query(
-        ...(IS_REGIONAL ? [Q.where('school_id', schoolId!), Q.where('actor_id', userId!)] : []),
         Q.or(
           Q.where('status', 'queued'),
           Q.and(Q.where('status', 'retry_scheduled'), Q.where('next_attempt_at', Q.lte(now)))

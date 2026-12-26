@@ -1,6 +1,3 @@
-import { offlineKey, captureOfflineOwner } from '../services/offlineScope';
-import { IS_REGIONAL } from '../config/appVariant';
-import { getSchoolScope } from '../constants/school';
 import { Q } from '@nozbe/watermelondb';
 import database from '../database';
 import CachedAttendance from '../database/models/CachedAttendance';
@@ -31,14 +28,11 @@ export class AttendanceRepository {
     classSectionId: string,
     attendanceDate: string
   ): Promise<AttendanceRecordView[]> {
-    const { schoolId, userId } = getSchoolScope();
-    if (IS_REGIONAL && (!schoolId || !userId)) return [];
-    const verifyOwner = captureOfflineOwner();
     // 1. Fetch server-confirmed cached records
     const confirmedRows = await database.collections
       .get<CachedAttendance>('cached_attendance')
       .query(
-        Q.where('class_section_id', offlineKey(classSectionId)),
+        Q.where('class_section_id', classSectionId),
         Q.where('attendance_date', attendanceDate)
       )
       .fetch();
@@ -49,7 +43,7 @@ export class AttendanceRepository {
       recordMap.set(row.studentEnrollmentId, {
         id: row.serverId,
         studentEnrollmentId: row.studentEnrollmentId,
-        classSectionId,
+        classSectionId: row.classSectionId,
         attendanceDate: row.attendanceDate,
         morningStatus: row.morningStatus,
         afternoonStatus: row.afternoonStatus,
@@ -65,7 +59,6 @@ export class AttendanceRepository {
       .get<MutationQueueItem>('mutation_queue')
       .query(
         Q.where('entity_type', 'attendance'),
-        ...(IS_REGIONAL ? [Q.where('school_id', schoolId!), Q.where('actor_id', userId!)] : []),
         Q.or(
           Q.where('status', 'queued'),
           Q.where('status', 'in_flight'),
@@ -76,7 +69,6 @@ export class AttendanceRepository {
       )
       .fetch();
 
-    verifyOwner();
     for (const mutation of pendingMutations) {
       const payload = mutation.parsedPayload;
       if (
@@ -136,9 +128,6 @@ export class AttendanceRepository {
     status: string;
     baseVersion?: number;
   }): Promise<void> {
-    if (IS_REGIONAL && (schoolId !== getSchoolScope().schoolId || actorId !== getSchoolScope().userId)) {
-      throw new Error('Attendance must belong to the active school and account');
-    }
     const deviceId = await getOrCreateDeviceId();
 
     await MutationQueueManager.enqueue({

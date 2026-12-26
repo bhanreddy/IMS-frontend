@@ -1,4 +1,3 @@
-import { localizedLabels } from '../../config/regionalText';
 const en = {
   title: 'Attendance & calendar', daily: 'Daily attendance', tap: 'Choose a date to see attendance and activities', today: 'Today',
   present: 'Present', absent: 'Absent', late: 'Late', half_day: 'Half Day', NOT_MARKED: 'Not Marked', HOLIDAY: 'Holiday',
@@ -52,4 +51,4 @@ const te: Record<keyof typeof en, string> = {
   page: 'పేజీ', of: 'లో', noAttendance: 'హాజరు నమోదు లేదు', apply: 'వర్తింపజేయండి',
 };
 export type AttendanceCopy = Record<keyof typeof en, string>;
-export const attendanceCopy = (language: string): AttendanceCopy => language.startsWith('te') ? te : localizedLabels(en, language);
+export const attendanceCopy = (language: string): AttendanceCopy => language.startsWith('te') ? te : en;

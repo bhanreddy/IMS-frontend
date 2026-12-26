@@ -1,4 +1,3 @@
-import { offlineKey, captureOfflineOwner } from './offlineScope';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { SCHOOL_ID } from '../constants/school';
@@ -23,7 +22,7 @@ export type DiaryQueueItem = {
 
 
 export function pendingClassKey(teacherId: string) {
-  return offlineKey(`smart_diary_class_pending_${SCHOOL_ID}_${teacherId}`);
+  return `smart_diary_class_pending_${SCHOOL_ID}_${teacherId}`;
 }
 
 export async function readPendingClassDiary(teacherId: string) {
@@ -47,7 +46,7 @@ export async function writePendingClassDiary(teacherId: string, value: Record<st
 
 
 export function queueKey(teacherId: string) {
-  return offlineKey(`smart_diary_queue_${SCHOOL_ID}_${teacherId}`);
+  return `smart_diary_queue_${SCHOOL_ID}_${teacherId}`;
 }
 
 export { retryDelayMs, shouldAttempt };
@@ -80,10 +79,8 @@ export async function enqueueDiary(teacherId: string, payload: Record<string, un
     createdAt: Date.now(),
   };
   if (!item.payload.submission_id) item.payload.submission_id = item.id;
-  const verifyOwner = captureOfflineOwner();
   const existing = await readQueue(teacherId);
   const next = [item, ...existing.filter((row) => row.id !== item.id)];
-  verifyOwner();
   await writeQueue(teacherId, next);
   return item;
 }
@@ -95,7 +92,6 @@ export async function flushDiaryQueue(teacherId: string) {
     return { flushed: 0, remaining: (await readQueue(teacherId)).length };
   }
   const requestOptions = { _staffPortalId: portal.staffId || '' };
-  const verifyOwner = captureOfflineOwner();
   const net = await NetInfo.fetch();
   const online = net.isConnected && net.isInternetReachable !== false;
   if (!online) return { flushed: 0, remaining: (await readQueue(teacherId)).length };
@@ -105,7 +101,6 @@ export async function flushDiaryQueue(teacherId: string) {
   const next: DiaryQueueItem[] = [];
 
   for (const item of items) {
-    verifyOwner();
     if (item.status === 'synced') continue;
     if (!shouldAttempt(item)) {
       next.push(item);
@@ -117,7 +112,6 @@ export async function flushDiaryQueue(teacherId: string) {
       let attachments = Array.isArray(working.payload.attachments) ? [...(working.payload.attachments as string[])] : [];
       if (working.localUris.length && attachments.length === 0) {
         const uploaded = await SmartDiaryService.uploadPhotos(working.localUris, requestOptions);
-        verifyOwner();
         attachments = uploaded.attachments || [];
       }
       if (working.payload.kind === 'class_diary') {
@@ -133,7 +127,6 @@ export async function flushDiaryQueue(teacherId: string) {
             entry_date: String(working.payload.entry_date || ''),
             submission_id: String(working.payload.submission_id || working.id),
           }, requestOptions);
-          verifyOwner();
           await writePendingClassDiary(teacherId, {
             ...extracted,
             submission_id: working.payload.submission_id || working.id,
@@ -161,7 +154,6 @@ export async function flushDiaryQueue(teacherId: string) {
     }
   }
 
-  verifyOwner();
   await writeQueue(teacherId, next);
   return { flushed, remaining: next.length };
 }

@@ -1,5 +1,5 @@
-jest.mock('../config/brand.json', () => ({ mode: 'mana' }));
 /* eslint-disable import/first, @typescript-eslint/no-require-imports */
+jest.mock('../constants/school', () => ({ SCHOOL_ID: 12, SCHOOL_NAME: 'Test School' }));
 jest.mock('./secureTokenStore', () => {
   const store = new Map<string, string>();
   return {
@@ -34,14 +34,14 @@ import { refreshAccessTokenStandalone } from './pushFanout';
 import { staffBiometricService } from './staffBiometricService';
 const { __store: store, SecureTokenStore } = require('./secureTokenStore');
 
-function account(userId: string, role = 'student', schoolId = 12): VaultAccount {
+function account(userId: string, role = 'student'): VaultAccount {
   return {
     userId, displayName: userId, photoUrl: null, admissionNo: userId,
     supabaseSession: {
       access_token: `${userId}-access`, refresh_token: `${userId}-refresh`,
       expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, user: { id: userId },
     } as Session,
-    validatedUser: { userId, schoolId, displayName: userId, admission_no: userId, role: { code: role }, classId: `${userId}-class` } as VaultAccount['validatedUser'],
+    validatedUser: { userId, schoolId: 12, displayName: userId, admission_no: userId, role: { code: role }, classId: `${userId}-class` } as VaultAccount['validatedUser'],
   };
 }
 function deferred<T>() {
@@ -56,7 +56,7 @@ let live: Session | null;
 beforeEach(async () => {
   jest.clearAllMocks();
   store.clear();
-  accounts = [account('a'), account('b', 'admin', 29), account('c', 'staff')];
+  accounts = [account('a'), account('b', 'admin'), account('c', 'staff')];
   for (const entry of accounts) {
     await vault.addAccount(entry);
     await vault.saveLoginRecoveryCredential(entry.userId, `${entry.userId}@example.com`, `${entry.userId}-password`);
@@ -335,13 +335,60 @@ it.each(['school', 'identity', 'live identity'])('rejects a mismatched %s before
   expect(await vault.listAccounts()).toHaveLength(3);
 });
 
-it('keeps device ownership restrictions before establishing another staff session', async () => {
-  accounts[2].validatedUser.personId = 'person-c';
-  accounts[2].validatedUser.has_staff_profile = true;
-  await vault.addAccount(accounts[2]);
-  (staffBiometricService.getStoredRegistration as jest.Mock).mockResolvedValue({ status: 'approved', personId: 'person-a' });
-  expect((await AuthService.switchAccount('c')).error).toContain('another staff member');
-  expect(supabase.auth.setSession).not.toHaveBeenCalled();
-  expect(api.post).not.toHaveBeenCalled();
-  expect(await vault.getActiveAccountId()).toBe('a');
+describe.each(['pending', 'approved'])('when staff A’s attendance registration is %s', (status) => {
+  beforeEach(async () => {
+    for (const entry of [accounts[0], accounts[2]]) {
+      Object.assign(entry.validatedUser, {
+        personId: `person-${entry.userId}`, has_staff_profile: true, role: { code: 'staff' },
+      });
+      await vault.addAccount(entry);
+    }
+    (staffBiometricService.getStoredRegistration as jest.Mock).mockResolvedValue({ status, personId: 'person-a' });
+  });
+
+  it('allows a different staff member to sign in with a password', async () => {
+    const session = accounts[2].supabaseSession;
+    (supabase.auth.signInWithPassword as jest.Mock).mockResolvedValue({ data: { session, user: session.user }, error: null });
+    const result = await AuthService.signIn('c@example.com', 'c-password');
+    expect(result.session?.validatedUser.personId).toBe('person-c');
+    expect(api.post).toHaveBeenCalledWith('/auth/validate-school-user', {}, expect.objectContaining({
+      headers: { Authorization: 'Bearer c-access' }, omitAuth: true,
+    }));
+    expect(await vault.getActiveAccountId()).toBe('c');
+    expect(supabase.auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it('adds a new staff login without inheriting the active portal or displacing the owner', async () => {
+    const member = account('d', 'staff');
+    Object.assign(member.validatedUser, { personId: 'person-d', has_staff_profile: true });
+    accounts.push(member);
+    (supabase.auth.signInWithPassword as jest.Mock).mockImplementationOnce(async () => {
+      live = member.supabaseSession;
+      return { data: { session: live, user: live.user }, error: null };
+    });
+    expect((await AuthService.addAccount('d@example.com', 'd-password')).session?.validatedUser.personId).toBe('person-d');
+    expect(api.post).toHaveBeenCalledWith('/auth/validate-school-user', {}, expect.objectContaining({
+      headers: { Authorization: 'Bearer d-access' }, omitAuth: true,
+    }));
+    expect(await vault.getActiveAccountId()).toBe('a');
+    expect(live?.user.id).toBe('a');
+    expect((await AuthService.switchAccount('d')).session?.validatedUser.personId).toBe('person-d');
+  });
+
+  it('allows the other staff member to sign in by QR', async () => {
+    (api.post as jest.Mock).mockResolvedValueOnce({ token: 'c-access', refresh_token: 'c-refresh' });
+    const result = await AuthService.signInWithQr('c-qr');
+    expect(result.session?.validatedUser.personId).toBe('person-c');
+    expect(await vault.getActiveAccountId()).toBe('c');
+    expect(supabase.auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it('validates and switches between both staff accounts', async () => {
+    expect((await AuthService.switchAccount('c')).session?.validatedUser.personId).toBe('person-c');
+    expect(await vault.getActiveAccountId()).toBe('c');
+    expect((await AuthService.switchAccount('a')).session?.validatedUser.personId).toBe('person-a');
+    expect(await vault.getActiveAccountId()).toBe('a');
+    expect(api.post).toHaveBeenCalledTimes(2);
+    expect(supabase.auth.signOut).not.toHaveBeenCalled();
+  });
 });

@@ -21,13 +21,9 @@ import * as Notifications from 'expo-notifications';
 // If this handler is registered later (e.g. in _layout.tsx), the headless task
 // may never load the React component tree, and background notifications will be lost.
 if (Platform.OS !== 'web') {
-  try {
-    messaging().setBackgroundMessageHandler(async (remoteMessage) => {
-      await notificationManager.displayNotification(remoteMessage, 'background');
-    });
-  } catch {
-    // Native push needs a Firebase registration for this app ID.
-  }
+  messaging().setBackgroundMessageHandler(async (remoteMessage) => {
+    await notificationManager.displayNotification(remoteMessage, 'background');
+  });
 }
 
 const BACKGROUND_NOTIFICATION_TASK = 'BACKGROUND-NOTIFICATION-TASK';

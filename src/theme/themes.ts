@@ -1,5 +1,3 @@
-import { MANA_PALETTE as brand } from '../constants/brandPalette';
-import { IS_REGIONAL } from '../config/appVariant';
 /* ─────────────────────────────────────────────
  *  Design System — Elite SaaS EdTech v2.0
  *  "Mature & Professional"
@@ -9,15 +7,15 @@ import { IS_REGIONAL } from '../config/appVariant';
 // ── Surfaces (Refined for Depth) ─────────────────
 export const Surfaces = {
     light: {
-        base: IS_REGIONAL ? brand.paper : '#F8FAFC',
+        base: '#F8FAFC',       // Slate-50: Cool, clean background
         raised: '#FFFFFF',     // Pure White: High contrast cards
         overlay: '#F1F5F9',    // Slate-100: Subtle segmentation
         muted: '#F3F4F6',      // Gray-100: Neutral elements
         tinted: '#F9FAFB',     // Gray-50: Very subtle difference
     },
     dark: {
-        base: IS_REGIONAL ? '#111C2D' : '#0B0F19',
-        raised: IS_REGIONAL ? brand.navy : '#151B2B',
+        base: '#0B0F19',       // Deep Navy/Black: Richer than pure black
+        raised: '#151B2B',     // Dark Blue-Grey: Professional card surface
         overlay: '#1E293B',    // Slate-800: Secondary depth
         muted: '#111827',      // Gray-900: Input backgrounds
         tinted: '#161E2E',     // Slight variant
@@ -35,7 +33,7 @@ export const Elevation = {
     },
     /** Card Default */
     level1: {
-        shadowColor: IS_REGIONAL ? brand.navy : '#0F172A',
+        shadowColor: '#0F172A', // Slate-900
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.04,
         shadowRadius: 6,
@@ -43,7 +41,7 @@ export const Elevation = {
     },
     /** Floating / Active */
     level2: {
-        shadowColor: IS_REGIONAL ? brand.navy : '#0F172A',
+        shadowColor: '#0F172A',
         shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.08,
         shadowRadius: 16,
@@ -51,7 +49,7 @@ export const Elevation = {
     },
     /** Modal / Popover */
     level3: {
-        shadowColor: IS_REGIONAL ? brand.navy : '#0F172A',
+        shadowColor: '#0F172A',
         shadowOffset: { width: 0, height: 12 },
         shadowOpacity: 0.12,
         shadowRadius: 24,
@@ -67,7 +65,7 @@ export const Shadows = {
     lg: Elevation.level3,
     /** Specialized Shadows */
     primaryBy: {
-        shadowColor: IS_REGIONAL ? brand.brick : '#4F46E5',
+        shadowColor: '#4F46E5', // Primary specific glow
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.15,
         shadowRadius: 12,
@@ -127,7 +125,7 @@ export const Typography = {
 // ── Icon Badge Colors (Muted & Professional) ────
 // Used for the icon backgrounds to ensure they don't clash
 export const IconBadgeColors = {
-    attendance: IS_REGIONAL ? { bg: brand.peach, icon: brand.brick } : { bg: '#EEF2FF', icon: '#4F46E5' },
+    attendance: { bg: '#EEF2FF', icon: '#4F46E5' }, // Indigo
     diary: { bg: '#F0F9FF', icon: '#0EA5E9' },     // Sky
     timetable: { bg: '#ECFDF5', icon: '#10B981' }, // Emerald
     results: { bg: '#FFF7ED', icon: '#F59E0B' },   // Amber
@@ -137,7 +135,7 @@ export const IconBadgeColors = {
 } as const;
 
 export const IconBadgeColorsDark = {
-    attendance: IS_REGIONAL ? { bg: 'rgba(79, 70, 229, 0.15)', icon: '#FF9591' } : { bg: 'rgba(79, 70, 229, 0.15)', icon: '#818CF8' },
+    attendance: { bg: 'rgba(79, 70, 229, 0.15)', icon: '#818CF8' },
     diary: { bg: 'rgba(14, 165, 233, 0.15)', icon: '#38BDF8' },
     timetable: { bg: 'rgba(16, 185, 129, 0.15)', icon: '#34D399' },
     results: { bg: 'rgba(245, 158, 11, 0.15)', icon: '#FBBF24' },
@@ -148,7 +146,7 @@ export const IconBadgeColorsDark = {
 
 // ── Gradients (Professional Mesh-like) ──────────
 export const CardGradients = {
-    indigo: IS_REGIONAL ? [brand.brick, brand.deepRed] as [string, string] : ['#4F46E5', '#6366F1'] as [string, string],
+    indigo: ['#4F46E5', '#6366F1'] as [string, string],
     blue: ['#2563EB', '#3B82F6'] as [string, string],
     emerald: ['#059669', '#10B981'] as [string, string],
     amber: ['#D97706', '#F59E0B'] as [string, string],
@@ -165,15 +163,15 @@ export const CardGradients = {
 export const lightTheme = {
     dark: false,
     colors: {
-        primary: IS_REGIONAL ? brand.brick : '#4F46E5',
-        primaryDark: IS_REGIONAL ? brand.deepRed : '#4338CA',
-        primaryLight: IS_REGIONAL ? '#CE5458' : '#818CF8',
+        primary: '#4F46E5',       // Indigo-600
+        primaryDark: '#4338CA',   // Indigo-700
+        primaryLight: '#818CF8',  // Indigo-400
 
         background: Surfaces.light.base,
         card: Surfaces.light.raised,
 
         text: '#334155',          // Slate-700 (Body)
-        textStrong: IS_REGIONAL ? brand.navy : '#0F172A',
+        textStrong: '#0F172A',    // Slate-900 (Headings)
         textSecondary: '#64748B', // Slate-500
         textTertiary: '#94A3B8',  // Slate-400
 
@@ -189,8 +187,8 @@ export const lightTheme = {
         info: '#3B82F6',
 
         // Component Specific
-        navPill: IS_REGIONAL ? brand.peach : '#EEF2FF',
-        navIconActive: IS_REGIONAL ? brand.brick : '#4F46E5',
+        navPill: '#EEF2FF',
+        navIconActive: '#4F46E5',
         navIconInactive: '#94A3B8',
 
         // Dashboard
@@ -219,9 +217,9 @@ export const lightTheme = {
 export const darkTheme = {
     dark: true,
     colors: {
-        primary: IS_REGIONAL ? '#FF9591' : '#818CF8',
-        primaryDark: IS_REGIONAL ? brand.deepRed : '#6366F1',
-        primaryLight: IS_REGIONAL ? '#FFC2B9' : '#A5B4FC',
+        primary: '#818CF8',       // Indigo-400
+        primaryDark: '#6366F1',   // Indigo-500
+        primaryLight: '#A5B4FC',  // Indigo-300
 
         background: Surfaces.dark.base,
         card: Surfaces.dark.raised,
@@ -242,7 +240,7 @@ export const darkTheme = {
         info: '#60A5FA',
 
         navPill: 'rgba(99,102,241, 0.15)',
-        navIconActive: IS_REGIONAL ? '#FF9591' : '#818CF8',
+        navIconActive: '#818CF8',
         navIconInactive: '#475569',
 
         headerBg: 'rgba(11,15,25, 0.85)',
@@ -297,12 +295,12 @@ export const PremiumGradients = {
     warning: ['#F59E0B', '#FFA940'] as [string, string],
     rose:    ['#E11D48', '#F43F5E'] as [string, string],
     success: ['#059669', '#10B981'] as [string, string],
-    indigo: IS_REGIONAL ? [brand.brick, brand.deepRed] as [string, string] : ['#4F46E5', '#6366F1'] as [string, string],
+    indigo:  ['#4F46E5', '#6366F1'] as [string, string],
     purple:  ['#7C3AED', '#8B5CF6'] as [string, string],
     sky:     ['#0284C7', '#38BDF8'] as [string, string],
     mesh: {
-        light: IS_REGIONAL ? [brand.paper, brand.peach, '#F0F9FF', brand.paper] as readonly string[] : ['#F8FAFC', '#EEF2FF', '#F0F9FF', '#F8FAFC'] as readonly string[],
-        dark: IS_REGIONAL ? ['#111C2D', brand.navy, '#1E1B4B', '#111C2D'] as readonly string[] : ['#0B0F19', '#0F172A', '#1E1B4B', '#0B0F19'] as readonly string[],
+        light: ['#F8FAFC', '#EEF2FF', '#F0F9FF', '#F8FAFC'] as readonly string[],
+        dark:  ['#0B0F19', '#0F172A', '#1E1B4B', '#0B0F19'] as readonly string[],
     },
 } as const;
 

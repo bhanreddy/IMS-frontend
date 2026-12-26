@@ -49,7 +49,7 @@ import {
 import SwipeToReply from '@/src/components/messenger/SwipeToReply';
 import { Spacing } from '@/src/theme/themes';
 import * as Haptics from '@/src/utils/haptics';
-import { appLanguage, LOCAL_LANGUAGE } from '@/src/config/appVariant';
+import { isTelugu as isTeluguCheck } from '@/src/utils/lang';
 
 // ─── Design tokens (Mode A clay) ─────────────────────────────────────────────
 const ACCENT = '#4F46E5';
@@ -364,15 +364,15 @@ function MessagesListHeader({
 }) {
   const { i18n } = useTranslation();
   const { isDark, theme } = useTheme();
-  const [isLocalLang, setIsLocalLang] = useState(appLanguage(i18n.language) === LOCAL_LANGUAGE);
+  const [isTeluguLang, setIsTeluguLang] = useState(isTeluguCheck(i18n.language));
 
   useEffect(() => {
-    setIsLocalLang(appLanguage(i18n.language) === LOCAL_LANGUAGE);
+    setIsTeluguLang(isTeluguCheck(i18n.language));
   }, [i18n.language]);
 
   const toggleLanguage = async () => {
-    const newLang = isLocalLang ? 'en' : LOCAL_LANGUAGE;
-    setIsLocalLang(!isLocalLang);
+    const newLang = isTeluguLang ? 'en' : 'te';
+    setIsTeluguLang(!isTeluguLang);
     i18n.changeLanguage(newLang);
     await AsyncStorage.setItem('appLanguage', newLang);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -410,15 +410,15 @@ function MessagesListHeader({
       </View>
 
       <View style={styles.listHeaderLang}>
-        <Text style={[styles.langLabel, { color: theme.colors.textStrong, opacity: !isLocalLang ? 1 : 0.4 }]}>En</Text>
+        <Text style={[styles.langLabel, { color: theme.colors.textStrong, opacity: !isTeluguLang ? 1 : 0.4 }]}>En</Text>
         <Switch
-          value={isLocalLang}
+          value={isTeluguLang}
           onValueChange={toggleLanguage}
           trackColor={{ false: isDark ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.14)', true: 'rgba(79,70,229,0.45)' }}
           thumbColor="#FFFFFF"
           style={{ transform: [{ scaleX: 0.72 }, { scaleY: 0.72 }] }}
         />
-        <Text style={[styles.langLabel, { color: theme.colors.textStrong, opacity: isLocalLang ? 1 : 0.4 }]}>{LOCAL_LANGUAGE.toUpperCase()}</Text>
+        <Text style={[styles.langLabel, { color: theme.colors.textStrong, opacity: isTeluguLang ? 1 : 0.4 }]}>Te</Text>
       </View>
 
       <ClayIconButton
