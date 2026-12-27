@@ -20,6 +20,8 @@ import { useNotifications } from '../src/hooks/useNotifications';
 import { useAuthGuard } from '../src/hooks/useAuthGuard';
 import { useNotificationObserver } from '../src/hooks/useNotificationObserver';
 import { useAdminScreenUsage } from '../src/hooks/useAdminScreenUsage';
+import { WelcomeTransitionProvider } from '../src/components/auth/WelcomeTransition';
+import { welcomeBehindLogin } from '../src/components/auth/entranceMotion';
 import { AuthGate } from '../src/components/AuthGate';
 import FingerprintLockGate from '../src/components/FingerprintLockGate';
 import SchoolRibbon, {
@@ -197,7 +199,9 @@ function ThemeSyncWrapper({ playUpdate }: { playUpdate: PlayStoreUpdateControlle
 
   const isWeb = Platform.OS === 'web';
   const isMobileWeb = isWeb && width < WEB_DESKTOP_RIBBON_MIN_WIDTH;
-  const campus = usePathname() === '/admin/dashboard';
+  const pathname = usePathname();
+  const campus = pathname === '/admin/dashboard';
+  const entrance = pathname === '/welcome' || pathname === '/login';
   const usesMobileRibbon = !isWeb || isMobileWeb;
 
   // The Android-style ribbon is absolutely positioned, so its content needs
@@ -213,13 +217,13 @@ function ThemeSyncWrapper({ playUpdate }: { playUpdate: PlayStoreUpdateControlle
           { backgroundColor: theme.colors.background },
         ]}
       >
-        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <StatusBar style={entrance || isDark ? 'light' : 'dark'} />
         <View style={styles.appFrame}>
-          {!campus && isWeb && !isMobileWeb ? <SchoolRibbon /> : null}
+          {!campus && !entrance && isWeb && !isMobileWeb ? <SchoolRibbon /> : null}
           <View
             style={[
               styles.stackShell,
-              usesMobileRibbon && { paddingTop: campus ? insets.top : stackTopInset },
+              !entrance && usesMobileRibbon && { paddingTop: campus ? insets.top : stackTopInset },
               { backgroundColor: theme.colors.background },
             ]}
           >
@@ -228,6 +232,7 @@ function ThemeSyncWrapper({ playUpdate }: { playUpdate: PlayStoreUpdateControlle
               <AppUpdateBanner update={playUpdate} />
             </View>
             <AuthGate>
+              <WelcomeTransitionProvider>
               <Stack
                 screenOptions={{
                   headerShown: false,
@@ -235,6 +240,18 @@ function ThemeSyncWrapper({ playUpdate }: { playUpdate: PlayStoreUpdateControlle
                   contentStyle: { backgroundColor: theme.colors.background },
                 }}
               >
+                <Stack.Screen
+                  name="login"
+                  options={({ navigation, route }) =>
+                    welcomeBehindLogin(navigation.getState().routes, route.key)
+                      ? {
+                          animation: 'none',
+                          presentation: 'transparentModal',
+                          contentStyle: { backgroundColor: 'transparent' },
+                        }
+                      : {}
+                  }
+                />
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
                 <Stack.Screen name="driver" options={{ headerShown: false }} />
                 <Stack.Screen name="admin" options={{ headerShown: false }} />
@@ -246,9 +263,10 @@ function ThemeSyncWrapper({ playUpdate }: { playUpdate: PlayStoreUpdateControlle
                 <Stack.Screen name="my-attendance" options={{ headerShown: false }} />
                 <Stack.Screen name="updates" options={{ headerShown: false }} />
               </Stack>
+              </WelcomeTransitionProvider>
             </AuthGate>
           </View>
-          {!campus && usesMobileRibbon ? <SchoolRibbon /> : null}
+          {!campus && !entrance && usesMobileRibbon ? <SchoolRibbon /> : null}
         </View>
         {/* Auth guard and hooks run AFTER the Stack navigator has mounted */}
         <NavigationReady />

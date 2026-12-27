@@ -1,0 +1,66 @@
+import CoreHaptics
+import ExpoModulesCore
+
+public class EntranceHapticsModule: Module {
+  private let queue = DispatchQueue(label: "schoolims.entrance", qos: .userInteractive)
+  private let feedback = EntranceFeedback()
+
+  public func definition() -> ModuleDefinition {
+    Name("EntranceHaptics")
+    AsyncFunction("prepare") { [feedback] in
+      try? feedback.prepare()
+    }.runOnQueue(queue)
+    AsyncFunction("play") { [feedback] (times: [Int], gains: [Double]) in
+      try? feedback.play(times, gains)
+    }.runOnQueue(queue)
+    AsyncFunction("cancel") { [feedback] in
+      feedback.cancel()
+    }.runOnQueue(queue)
+    OnAppEntersBackground { [queue, feedback] in
+      queue.async { feedback.cancel() }
+    }
+    OnDestroy { [queue, feedback] in
+      queue.async { feedback.cancel() }
+    }
+  }
+}
+
+// All engine access is confined to the same serial queue, including prewarming.
+private final class EntranceFeedback {
+  private var engine: CHHapticEngine?
+  private var player: CHHapticPatternPlayer?
+
+  func prepare() throws {
+    guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
+    if engine == nil {
+      let next = try CHHapticEngine()
+      next.playsHapticsOnly = true
+      next.isAutoShutdownEnabled = true
+      engine = next
+    }
+    try engine?.start()
+  }
+
+  func play(_ times: [Int], _ gains: [Double]) throws {
+    guard (2...16).contains(times.count), times.count == gains.count,
+          times.allSatisfy({ (0...500).contains($0) }),
+          gains.allSatisfy({ (0...0.5).contains($0) }) else { return }
+    cancel()
+    try prepare()
+    guard let engine else { return }
+    let events = times.indices.map { i in
+      CHHapticEvent(eventType: .hapticTransient, parameters: [
+        CHHapticEventParameter(parameterID: .hapticIntensity, value: Float(gains[i])),
+        CHHapticEventParameter(parameterID: .hapticSharpness, value: i == times.count - 1 ? 0.65 : 0.26)
+      ], relativeTime: Double(times[i]) / 1000)
+    }
+    let pattern = try CHHapticPattern(events: events, parameters: [])
+    player = try engine.makePlayer(with: pattern)
+    try player?.start(atTime: CHHapticTimeImmediate)
+  }
+
+  func cancel() {
+    try? player?.stop(atTime: CHHapticTimeImmediate)
+    player = nil
+  }
+}
