@@ -31,11 +31,11 @@ import { describeFingerprintFailure, getFingerprintPromptCopy } from '@/src/serv
 
 import LogoLoader from '../src/components/LogoLoader';
 import { useLoginZoom } from '@/src/components/auth/WelcomeTransition';
-import { useLoginTheme } from '@/src/hooks/useLoginTheme';
+import { schoolTheme } from '@/src/constants/schoolConfig';
 import { SignInButton } from '@/src/components/auth/LoginShared';
 import { EntranceLogin } from '@/src/components/auth/EntranceLogin';
 import { EntranceFrame } from '@/src/components/auth/EntranceFrame';
-import { useEntranceDesign } from '@/src/components/auth/entranceDesign';
+import { useEntranceDesign, type EntranceDesign } from '@/src/components/auth/entranceDesign';
 
 // ─── Unified Login Screen ─────────────────────────────────────────────────────
 //
@@ -47,13 +47,13 @@ import { useEntranceDesign } from '@/src/components/auth/entranceDesign';
 // preserved via the access-request modal.
 
 const UnifiedLoginScreen: React.FC = () => {
-  const C = useLoginTheme();
-  const styles = getStyles(C);
+  const d = useEntranceDesign();
+  const { c, dark } = d;
+  const styles = React.useMemo(() => getStyles(c, dark), [c, dark]);
   const router = useRouter();
 
   const { t } = useTranslation();
   const { user, loading: authLoading, signIn, switchAccount } = useAuth();
-  const d = useEntranceDesign();
   const zoom = useLoginZoom(useReducedMotion());
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState('');
@@ -116,7 +116,7 @@ const UnifiedLoginScreen: React.FC = () => {
   if (authLoading || user || !d.ready) {
     return (
       <View style={styles.loadingScreen}>
-        <LogoLoader size={56} color={C.accent} />
+        <LogoLoader size={56} color={c.link} />
       </View>
     );
   }
@@ -306,7 +306,7 @@ const UnifiedLoginScreen: React.FC = () => {
                           {acct.photoUrl ? (
                             <Image source={{ uri: acct.photoUrl }} style={styles.savedAvatar} />
                           ) : (
-                            <Ionicons name="person-outline" size={22} color={C.accent} />
+                            <Ionicons name="person-outline" size={22} color={c.link} />
                           )}
                         </View>
                         <View style={styles.savedMeta}>
@@ -318,7 +318,7 @@ const UnifiedLoginScreen: React.FC = () => {
                           </Text>
                         </View>
                         {busy ? (
-                          <ActivityIndicator size="small" color={C.accent} />
+                          <ActivityIndicator size="small" color={c.link} />
                         ) : (
                           <View style={styles.savedRight}>
                             {fingerprintAccountIds.has(acct.userId) && (
@@ -330,10 +330,10 @@ const UnifiedLoginScreen: React.FC = () => {
                                 accessibilityRole="button"
                                 accessibilityLabel={t('fingerprint.signInWith')}
                               >
-                                <Ionicons name="finger-print" size={17} color={C.accent} />
+                                <Ionicons name="finger-print" size={17} color={c.link} />
                               </TouchableOpacity>
                             )}
-                            <Ionicons name="chevron-forward" size={18} color={C.inkGhost} />
+                            <Ionicons name="chevron-forward" size={18} color={c.hint} />
                             <TouchableOpacity
                               style={styles.savedRemoveBtn}
                               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -342,7 +342,7 @@ const UnifiedLoginScreen: React.FC = () => {
                               accessibilityLabel={'Remove ' + acct.displayName}
                               onPress={() => handleRemoveSaved(acct)}
                             >
-                              <Ionicons name="close" size={15} color={C.inkGhost} />
+                              <Ionicons name="close" size={15} color={c.hint} />
                             </TouchableOpacity>
                           </View>
                         )}
@@ -371,7 +371,7 @@ const UnifiedLoginScreen: React.FC = () => {
           <Animated.View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <View style={styles.iconCircle}>
-                <Ionicons name="lock-closed" size={32} color={C.error} />
+                <Ionicons name="lock-closed" size={32} color={c.error} />
               </View>
               <Text style={styles.modalTitle}>Access Restricted</Text>
               <Text style={styles.modalSubtitle}>
@@ -382,9 +382,9 @@ const UnifiedLoginScreen: React.FC = () => {
             <View style={styles.modalBody}>
               <Text style={styles.inputLabel}>Reason for access (optional)</Text>
               <TextInput
-                style={[styles.reasonInput, { color: C.ink }]}
+                style={[styles.reasonInput, { color: c.ink }]}
                 placeholder="Why do you need access outside hours?"
-                placeholderTextColor={C.inkSoft}
+                placeholderTextColor={c.text}
                 value={accessReason}
                 onChangeText={setAccessReason}
                 multiline
@@ -397,7 +397,12 @@ const UnifiedLoginScreen: React.FC = () => {
               <TouchableOpacity style={styles.cancelBtn} onPress={() => setShowAccessModal(false)}>
                 <Text style={styles.cancelBtnText}>Cancel</Text>
               </TouchableOpacity>
-              <SignInButton onPress={handleRequestAccess} loading={requestingAccess} label="Request Access" />
+              <SignInButton
+                colors={c.button}
+                onPress={handleRequestAccess}
+                loading={requestingAccess}
+                label="Request Access"
+              />
             </View>
           </Animated.View>
         </View>
@@ -410,34 +415,34 @@ export default UnifiedLoginScreen;
 
 // ─── Stylesheet ───────────────────────────────────────────────────────────────
 
-const getStyles = (C: ReturnType<typeof useLoginTheme>) =>
+const getStyles = (c: EntranceDesign['c'], dark: boolean) =>
   StyleSheet.create({
     loadingScreen: {
       flex: 1,
-      backgroundColor: C.bg,
+      backgroundColor: c.base,
       justifyContent: 'center',
       alignItems: 'center',
     },
     savedCard: {
-      backgroundColor: C.surface,
+      backgroundColor: c.field,
       borderRadius: 20,
       paddingHorizontal: 16,
       paddingVertical: 8,
       marginBottom: 16,
       borderWidth: 1,
-      borderColor: C.isDark ? 'rgba(255,255,255,0.08)' : C.borderNeutral,
-      ...C.shadow.md,
-      shadowColor: C.isDark ? '#000000' : C.shadow.color,
+      borderColor: c.line,
+      ...schoolTheme[dark ? 'dark' : 'light'].shadows.md,
+      shadowColor: c.shadow,
       ...Platform.select({
         web: {
-          boxShadow: C.isDark ? '0 16px 34px rgba(0,0,0,0.44)' : '0 12px 30px rgba(107,47,160,0.10)',
+          boxShadow: (dark ? '0 16px 34px ' : '0 12px 30px ') + (dark ? c.shade : c.softShadow),
         } as any,
       }),
     },
     savedTitle: {
       fontSize: 11,
       fontWeight: '800',
-      color: C.inkSoft,
+      color: c.text,
       letterSpacing: 0.8,
       textTransform: 'uppercase',
       marginTop: 8,
@@ -445,7 +450,7 @@ const getStyles = (C: ReturnType<typeof useLoginTheme>) =>
     },
     savedDivider: {
       height: 1,
-      backgroundColor: C.isDark ? 'rgba(255,255,255,0.06)' : C.borderNeutral,
+      backgroundColor: c.line,
       opacity: 0.7,
     },
     savedRow: {
@@ -460,13 +465,13 @@ const getStyles = (C: ReturnType<typeof useLoginTheme>) =>
       marginRight: 12,
       justifyContent: 'center',
       alignItems: 'center',
-      backgroundColor: C.surfaceAlt,
+      backgroundColor: c.qr[1],
     },
     savedAvatar: {
       width: 42,
       height: 42,
       borderRadius: 21,
-      backgroundColor: C.borderNeutral,
+      backgroundColor: c.line,
     },
     savedMeta: {
       flex: 1,
@@ -474,11 +479,11 @@ const getStyles = (C: ReturnType<typeof useLoginTheme>) =>
     savedName: {
       fontSize: 15,
       fontWeight: '700',
-      color: C.ink,
+      color: c.ink,
     },
     savedSub: {
       fontSize: 12.5,
-      color: C.inkSoft,
+      color: c.text,
       fontWeight: '500',
       marginTop: 2,
     },
@@ -493,7 +498,7 @@ const getStyles = (C: ReturnType<typeof useLoginTheme>) =>
       borderRadius: 15,
       justifyContent: 'center',
       alignItems: 'center',
-      backgroundColor: C.isDark ? 'rgba(255,255,255,0.05)' : C.surfaceAlt,
+      backgroundColor: c.qr[0],
     },
     savedFingerprintBtn: {
       width: 32,
@@ -502,14 +507,14 @@ const getStyles = (C: ReturnType<typeof useLoginTheme>) =>
       justifyContent: 'center',
       alignItems: 'center',
       borderWidth: 1,
-      borderColor: C.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(107,47,160,0.16)',
-      backgroundColor: C.isDark ? 'rgba(255,255,255,0.05)' : C.surfaceAlt,
+      borderColor: c.qrLine,
+      backgroundColor: c.qr[0],
     },
 
-    modalOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.6)', justifyContent: 'flex-end' },
+    modalOverlay: { flex: 1, backgroundColor: c.backdrop, justifyContent: 'flex-end' },
     modalBackdrop: { ...StyleSheet.absoluteFillObject },
     modalContent: {
-      backgroundColor: C.surface,
+      backgroundColor: c.field,
       borderTopLeftRadius: 32,
       borderTopRightRadius: 32,
       padding: 24,
@@ -520,23 +525,23 @@ const getStyles = (C: ReturnType<typeof useLoginTheme>) =>
       width: 64,
       height: 64,
       borderRadius: 32,
-      backgroundColor: 'rgba(217, 119, 6, 0.1)',
+      backgroundColor: c.focus,
       justifyContent: 'center',
       alignItems: 'center',
       marginBottom: 16,
     },
-    modalTitle: { fontSize: 22, fontWeight: '800', color: C.ink, marginBottom: 8 },
-    modalSubtitle: { fontSize: 14, color: C.inkSoft, textAlign: 'center', lineHeight: 20, paddingHorizontal: 16 },
+    modalTitle: { fontSize: 22, fontWeight: '800', color: c.ink, marginBottom: 8 },
+    modalSubtitle: { fontSize: 14, color: c.text, textAlign: 'center', lineHeight: 20, paddingHorizontal: 16 },
     modalBody: { marginBottom: 24 },
-    inputLabel: { fontSize: 13, fontWeight: '600', color: C.inkMid, marginBottom: 8 },
+    inputLabel: { fontSize: 13, fontWeight: '600', color: c.ink, marginBottom: 8 },
     reasonInput: {
-      backgroundColor: C.surfaceAlt,
+      backgroundColor: c.qr[1],
       borderWidth: 1,
-      borderColor: C.borderNeutral,
+      borderColor: c.line,
       borderRadius: 16,
       padding: 16,
       fontSize: 15,
-      color: C.ink,
+      color: c.ink,
       minHeight: 100,
     },
     modalFooter: { flexDirection: 'row', alignItems: 'center' },
@@ -544,9 +549,9 @@ const getStyles = (C: ReturnType<typeof useLoginTheme>) =>
       flex: 1,
       paddingVertical: 16,
       borderRadius: 16,
-      backgroundColor: C.surfaceAlt,
+      backgroundColor: c.qr[1],
       alignItems: 'center',
       marginRight: 12,
     },
-    cancelBtnText: { color: C.inkSoft, fontSize: 15, fontWeight: '600' },
+    cancelBtnText: { color: c.text, fontSize: 15, fontWeight: '600' },
   });

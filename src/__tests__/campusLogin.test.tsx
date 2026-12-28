@@ -38,7 +38,6 @@ jest.mock('../hooks/useAuth', () => ({
   useAuth: () => ({ signIn: mockSignIn, switchAccount: mockRestore, user: null, loading: false }),
 }));
 jest.mock('../hooks/useTheme', () => ({ useTheme: () => ({ isDark: false, toggleTheme: jest.fn() }) }));
-jest.mock('../hooks/useLoginTheme', () => ({ useLoginTheme: () => ({ shadow: { md: {} }, accent: '#672cab' }) }));
 jest.mock('../utils/lang', () => ({ isTelugu: () => false }));
 jest.mock('../services/accessControlService', () => ({
   AccessControlService: { requestOutOfHoursAccess: jest.fn() },

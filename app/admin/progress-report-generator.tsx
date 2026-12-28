@@ -45,6 +45,7 @@ import {
   ProgressReportSubject,
   ProgressReportType,
   progressReportSummary,
+  passMarkLabel,
 } from '../../src/utils/progressReportHtml';
 import {
   bundledAssetToBase64Uri,
@@ -171,13 +172,14 @@ function dateLabel(value: unknown) {
 
 function normalizeSubjects(raw: any[]): ProgressReportSubject[] {
   return (raw || []).map((subject) => ({
+    paperId: subject.paperId ?? subject.exam_subject_id,
     subject: subject.subject || 'Subject',
     assessmentSchema:
       subject.assessmentSchema === 'component' || subject.assessment_schema === 'component'
         ? 'component'
         : 'consolidated',
     maxMarks: Number(subject.maxMarks ?? subject.max_marks ?? 0),
-    passingMarks: Number(subject.passingMarks ?? subject.passing_marks ?? 0),
+    passingMarks: Number(subject.passingMarks ?? subject.passing_marks ?? Math.ceil(Number(subject.maxMarks ?? subject.max_marks ?? 0) * 0.35)),
     obtained: numberOrNull(subject.obtained ?? subject.marks_obtained),
     consolidatedMaxMarks: Number(
       subject.consolidatedMaxMarks ?? subject.consolidated_max_marks ?? subject.maxMarks ?? 0,
@@ -207,7 +209,7 @@ function normalizeSubjects(raw: any[]): ProgressReportSubject[] {
     slipTestMarks: numberOrNull(subject.slipTestMarks ?? subject.slip_test_marks),
     grade: subject.grade || '-',
     remarks: subject.remarks || '',
-    isAbsent: Boolean(subject.is_absent),
+    isAbsent: Boolean(subject.is_absent ?? subject.isAbsent),
     hasMarks:
       typeof subject.hasMarks === 'boolean'
         ? subject.hasMarks
@@ -241,7 +243,7 @@ function mapStudent(student: any, payload: any, selectedExamId?: string): Studen
     subjects: normalizeSubjects(exam.subjects),
   }));
   const selectedExamIndex = selectedExamId
-    ? Math.max(0, exams.findIndex((exam) => exam.id === selectedExamId))
+    ? exams.findIndex((exam) => exam.id === selectedExamId)
     : 0;
   const attendance = payload?.attendance;
   const attendanceText = attendance?.total > 0
@@ -309,6 +311,20 @@ async function resolveProgressReportLogo(remoteLogoUrl?: string | null): Promise
   return (await bundledAssetToBase64Uri(SCHOOL_CONFIG.logo as number)) ?? '';
 }
 
+function selectionForPaper(records: StudentReportRecord[], paper: string) {
+  if (!paper) return [];
+  if (paper === 'all') return records;
+  return records.flatMap(record => {
+    const exams = [...record.exams];
+    const exam = exams[record.selectedExamIndex];
+    if (!exam) return [];
+    const subjects = exam.subjects.filter(s => (s.paperId || s.subject) === paper);
+    if (!subjects.length) return [];
+    exams[record.selectedExamIndex] = { ...exam, subjects };
+    return [{ ...record, exams }];
+  });
+}
+
 function applyClassRanks(
   records: StudentReportRecord[],
   reportType: ProgressReportType,
@@ -316,7 +332,7 @@ function applyClassRanks(
 ) {
   const rankable = records.flatMap((record) => {
     const summary = progressReportSummary(printableStudent(record), reportType);
-    return summary.subjects.length
+    return !summary.pending && summary.subjects.some(s => s.hasMarks && !s.isAbsent)
       ? [
           {
             id: record.id,
@@ -372,7 +388,8 @@ function ProgressReports({ links }: { links: StudentLinks }) {
   const [selectedClassId, setSelectedClassId] = useState('');
   const [selectedSectionId, setSelectedSectionId] = useState('');
   const [selectedExamId, setSelectedExamId] = useState('');
-  const [batchReports, setBatchReports] = useState<StudentReportRecord[]>([]);
+  const [paperChoice, setPaperChoice] = useState({ group: "", paper: "" });
+  const [loadedReports, setBatchReports] = useState<StudentReportRecord[]>([]);
   const [batchLoading, setBatchLoading] = useState(false);
   const [batchProgress, setBatchProgress] = useState({ completed: 0, total: 0 });
 
@@ -576,7 +593,11 @@ function ProgressReports({ links }: { links: StudentLinks }) {
         loaded.push(...records);
         setBatchProgress({ completed: Math.min(index + chunk.length, students.length), total: students.length });
       }
-      setBatchReports(applyClassRanks(loaded, reportType, rankingMethod));
+      const missing = loaded.filter(record => record.selectedExamIndex < 0);
+      if (missing.length) {
+        alertCompat('Missing assessment', `No matching exam for rolls ${missing.map(row => row.rollNo).join(', ')}. These reports were skipped.`);
+      }
+      setBatchReports(loaded.filter(record => record.selectedExamIndex >= 0));
     } catch (error: any) {
       alertCompat('Class reports unavailable', error?.message || 'Could not prepare this class.');
     } finally {
@@ -588,7 +609,6 @@ function ProgressReports({ links }: { links: StudentLinks }) {
     if (rankingSaving || next === rankingMethod) return;
     const previous = rankingMethod;
     setRankingMethod(next);
-    setBatchReports((current) => applyClassRanks(current, reportType, next));
     setRankingSaving(true);
     try {
       await SchoolSettingsService.updateSettings({
@@ -599,9 +619,6 @@ function ProgressReports({ links }: { links: StudentLinks }) {
       );
     } catch {
       setRankingMethod(previous);
-      setBatchReports((current) =>
-        applyClassRanks(current, reportType, previous),
-      );
       alertCompat(
         'Could not save ranking policy',
         'Only an authorised administrator can change result ranking.',
@@ -650,9 +667,29 @@ function ProgressReports({ links }: { links: StudentLinks }) {
     await Sharing.shareAsync(output.uri, { mimeType: 'application/pdf', dialogTitle: title });
   };
 
+  const activeRecords = scope === 'class'
+    ? loadedReports.filter(r => r.exams[r.selectedExamIndex]?.id === selectedExamId)
+    : studentReport ? [studentReport] : [];
+  const activeExam = activeRecords[0]?.exams[activeRecords[0].selectedExamIndex];
+  const slip = reportType === 'direct' && (activeExam?.type === 'slip_test' || /^ST[- ]?\d+$/i.test(activeExam?.name ?? ''));
+  const papers = new Map<string, string>();
+  if (slip) {
+    for (const record of activeRecords) {
+      for (const row of record.exams[record.selectedExamIndex]?.subjects ?? []) {
+        if (row.assessmentSchema === 'consolidated') papers.set(row.paperId || row.subject, row.subject);
+      }
+    }
+  }
+  const group = JSON.stringify([scope, selectedYearId, selectedSectionId, activeExam?.id, [...papers.keys()]]);
+  const chosen = paperChoice.group === group ? paperChoice.paper : '';
+  const needsPaper = papers.size > 1 && !chosen;
+  const scoped = selectionForPaper(activeRecords, papers.size > 1 ? chosen : 'all');
+  const batchReports = scope === 'class' ? applyClassRanks(scoped, reportType, rankingMethod) : [];
+  const current = scope === 'student' && scoped.length ? printableStudent(scoped[0]) : null;
+
   const printStudent = async () => {
-    if (!studentReport) return;
-    const report = printableStudent(studentReport);
+    if (!current) return;
+    const report = current;
     const summary = progressReportSummary(report, reportType);
     if (!summary.subjects.length) {
       alertCompat('No matching marks', `This assessment has no ${reportType === 'direct' ? 'direct' : 'component-based'} subjects.`);
@@ -687,7 +724,6 @@ function ProgressReports({ links }: { links: StudentLinks }) {
     );
   };
 
-  const current = studentReport ? printableStudent(studentReport) : null;
   const rankingLabel =
     RANKING_OPTIONS.find((option) => option.value === rankingMethod)?.title ||
     'Standard competition';
@@ -708,7 +744,7 @@ function ProgressReports({ links }: { links: StudentLinks }) {
   const reportsPerPage = printLayout === 'ultra-premium' ? 1 : 2;
   const printLayoutTitle = printLayout === 'ultra-premium' ? 'Ultra Premium' : 'Normal';
   const hasPrintableReport =
-    (scope === 'student' && Boolean(studentReport)) ||
+    (scope === 'student' && Boolean(current)) ||
     (scope === 'class' && batchReports.length > 0);
   const workflowSteps = scope === 'class'
     ? [
@@ -1206,7 +1242,13 @@ function ProgressReports({ links }: { links: StudentLinks }) {
             </View>
           )}
 
-          {scope === 'student' && current ? (
+          {papers.size > 1 && (
+            <ChipSelector label="Slip test paper" items={[
+              ...Array.from(papers, ([id, label]) => ({ id, label })),
+              { id: 'all', label: 'All recorded papers' },
+            ]} selectedId={chosen} onSelect={paper => setPaperChoice({ group, paper })} styles={styles} />
+          )}
+          {needsPaper ? <Text style={styles.readyHint}>Choose a paper above to calculate totals and ranks.</Text> : scope === 'student' && current ? (
             <ReportPreview
               report={current}
               reportType={reportType}
@@ -1388,6 +1430,7 @@ function ReportPreview({
         <View><Text style={styles.previewLabel}>CLASS & SECTION</Text><Text style={styles.previewValue}>{report.classLabel}</Text></View>
         <View><Text style={styles.previewLabel}>ROLL NO.</Text><Text style={styles.previewValue}>{report.rollNo}</Text></View>
       </View>
+      {summary.subjects.length === 1 && <Text style={styles.readyHint}>{passMarkLabel(summary.subjects[0], reportType)}</Text>}
       <View style={styles.previewTableLabelRow}>
         <Text style={styles.previewTableLabel}>MARKS BREAKDOWN</Text>
         {mobile && (
@@ -1422,7 +1465,7 @@ function ReportPreview({
       </ScrollView>
       {!summary.subjects.length && <View style={styles.previewEmpty}><Text style={styles.previewEmptyText}>No {reportType === 'direct' ? 'direct' : 'component-based'} marks in {report.examName}.</Text></View>}
       <View style={styles.previewSummary}>
-        {[['Result', summary.result], ['Percentage', summary.totalMax ? `${summary.percentage.toFixed(1)}%` : '-'], ['Rank', report.classRank ? `#${report.classRank}` : '-'], ['Attendance', report.attendance]].map(([label, value]) => <View key={label}><Text style={styles.previewLabel}>{label}</Text><Text style={styles.previewSummaryValue}>{value}</Text></View>)}
+        {[['Result', summary.result], ['Percentage', summary.totalMax && summary.result !== 'ABSENT' ? `${Number(summary.percentage.toFixed(2))}%` : '-'], ['Rank', report.classRank ? `#${report.classRank}` : '-'], ['Attendance', report.attendance]].map(([label, value]) => <View key={label}><Text style={styles.previewLabel}>{label}</Text><Text style={styles.previewSummaryValue}>{value}</Text></View>)}
       </View>
     </View>
   );

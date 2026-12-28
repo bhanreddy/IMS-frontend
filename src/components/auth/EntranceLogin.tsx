@@ -179,7 +179,7 @@ function Field({
           paddingHorizontal: s(15),
           gap: s(12),
           marginTop: s(8),
-          boxShadow: focused ? '0px 0px 0px 3px ' + c.focus : '0px 3px 7px #41205006',
+          boxShadow: focused ? '0px 0px 0px 3px ' + c.focus : '0px 3px 7px ' + c.fieldShadow,
         }}
       >
         <LineIcon name={kind} color={c.link} unit={unit} fill={c.focus} />

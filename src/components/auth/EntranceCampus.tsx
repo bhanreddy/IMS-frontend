@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Defs, Path, RadialGradient, Rect, Stop, SvgXml } from 'react-native-svg';
 import Animated, { interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { campusArt, gateArt } from './campusArt';
+import type { CampusPalette } from './entrancePalette';
 
 type Clock = SharedValue<number>;
 interface SceneProps {
@@ -13,6 +14,7 @@ interface SceneProps {
   trim: number;
   sceneScale: number;
   dark: boolean;
+  colors: CampusPalette;
 }
 export function smooth(t: number, start: number, end: number) {
   'worklet';
@@ -26,8 +28,8 @@ function out(t: number, start: number, end: number) {
 
 // Use fixed layers so the drawing stays still while the camera moves.
 // Native SVG retains its display list for the duration of the zoom.
-const Courtyard = memo(function Courtyard({ dark, unit }: { dark: boolean; unit: number }) {
-  const xml = useMemo(() => campusArt(dark), [dark]);
+const Courtyard = memo(function Courtyard({ dark, unit, colors }: Pick<SceneProps, 'dark' | 'unit' | 'colors'>) {
+  const xml = useMemo(() => campusArt(dark, colors), [dark, colors]);
   // Cache just the static drawing. The animated doorway light must stay
   // outside this layer or it invalidates the courtyard on every frame.
   return (
@@ -39,11 +41,12 @@ const Courtyard = memo(function Courtyard({ dark, unit }: { dark: boolean; unit:
 
 function Gate({
   right,
+  colors,
   progress,
   intro,
   unit,
-}: Pick<SceneProps, 'progress' | 'intro' | 'unit'> & { right: boolean }) {
-  const xml = useMemo(() => gateArt(right ? 'R' : 'L'), [right]);
+}: Pick<SceneProps, 'progress' | 'intro' | 'unit' | 'colors'> & { right: boolean }) {
+  const xml = useMemo(() => gateArt(right ? 'R' : 'L', colors), [right, colors]);
   const style = useAnimatedStyle(() => {
     const angle = 56.5 * smooth(intro.value, 30, 1210) + 21 * smooth(progress.value, 0, 0.39);
     return { transform: [{ perspective: 520 * unit }, { rotateY: (angle + 'deg') as `${number}deg` }] };
@@ -101,7 +104,7 @@ function flightTrack() {
 }
 const track = flightTrack();
 
-function PaperPlane({ progress, intro, unit, trim }: Pick<SceneProps, 'progress' | 'intro' | 'unit' | 'trim'>) {
+function PaperPlane({ progress, intro, unit, trim, colors }: SceneProps) {
   const body = useAnimatedStyle(() => {
     const p = progress.value,
       t = intro.value;
@@ -143,10 +146,10 @@ function PaperPlane({ progress, intro, unit, trim }: Pick<SceneProps, 'progress'
         <Svg viewBox="0 0 52 36" width={46 * unit} height={32 * unit}>
           <Path d="M2 3 51 14 18 32 12 18Z" fill="#fff0cc" />
           <Path d="M12 18 2 3 51 14Z" fill="#fffdf2" />
-          <Path d="M12 18 51 14 18 32Z" fill="#bd96be" />
-          <Path d="M18 32 22 22 51 14Z" fill="#866589" />
+          <Path d="M12 18 51 14 18 32Z" fill={colors.foldShadow} />
+          <Path d="M18 32 22 22 51 14Z" fill={colors.foldEdge} />
           <Path d="M18 21 51 14 32 34Z" fill="#fff" />
-          <Path d="M12 18 51 14 18 21 18 32Z" fill="#ffc465" />
+          <Path d="M12 18 51 14 18 21 18 32Z" fill={colors.fold} />
         </Svg>
       </Animated.View>
     </Animated.View>
@@ -174,7 +177,7 @@ const blossoms = [
   [374, 363, 9, 6],
   [9, 418, 6, -41],
 ];
-function Petal({ i, dark, progress, intro, unit }: SceneProps & { i: number }) {
+function Petal({ i, colors, progress, intro, unit }: SceneProps & { i: number }) {
   const [x, y, w, r] = blossoms[i];
   const gold = i % 3 === 1 || w < 5;
   const pose = useAnimatedStyle(() => {
@@ -201,7 +204,7 @@ function Petal({ i, dark, progress, intro, unit }: SceneProps & { i: number }) {
           top: y * unit,
           width: w * unit,
           height: w * 0.64 * unit,
-          backgroundColor: gold ? '#ffca59' : dark ? '#b78afa' : '#e392f5',
+          backgroundColor: gold ? colors.trim : colors.petal,
           borderRadius: unit,
           borderTopLeftRadius: w * unit,
           borderBottomRightRadius: w * unit,
@@ -212,7 +215,7 @@ function Petal({ i, dark, progress, intro, unit }: SceneProps & { i: number }) {
   );
 }
 export const EntranceCampus = memo(function EntranceCampus(props: SceneProps) {
-  const { progress, intro, unit, trim, sceneScale, dark } = props;
+  const { progress, intro, unit, trim, sceneScale, dark, colors } = props;
   const dolly = useAnimatedStyle(() => {
     const p = progress.value,
       drift = 1 - out(intro.value, 0, 1410);
@@ -267,7 +270,7 @@ export const EntranceCampus = memo(function EntranceCampus(props: SceneProps) {
           dolly,
         ]}
       >
-        <Courtyard unit={unit} dark={dark} />
+        <Courtyard unit={unit} dark={dark} colors={colors} />
         <Animated.View style={[{ position: 'absolute', top: 235 * unit, left: 83 * unit }, glow]}>
           <Svg viewBox="0 0 234 260" width={234 * unit} height={260 * unit}>
             <Defs>
@@ -299,10 +302,7 @@ export const EntranceCampus = memo(function EntranceCampus(props: SceneProps) {
       {blossoms.map((_, i) => (
         <Petal key={i} i={i} {...props} />
       ))}
-      <LinearGradient
-        colors={['#1e113978', '#1e113900']}
-        style={[StyleSheet.absoluteFill, { height: 64 * unit }]}
-      />
+      <LinearGradient colors={colors.scrim} style={[StyleSheet.absoluteFill, { height: 64 * unit }]} />
     </View>
   );
 });

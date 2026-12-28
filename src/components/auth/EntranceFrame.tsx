@@ -127,7 +127,7 @@ export function FlightButton({
               borderTopWidth: 1.6,
               borderTopColor: '#ffffff54',
               borderBottomWidth: 2,
-              borderBottomColor: '#33065347',
+              borderBottomColor: c.buttonEdge,
             },
           ]}
         />
@@ -141,7 +141,7 @@ export function FlightButton({
               {label}
             </Text>
             <Animated.View style={takeoff}>
-              <SvgXml xml={foldedPlane} width={s(28)} height={s(26)} />
+              <SvgXml xml={foldedPlane(c.campus)} width={s(28)} height={s(26)} />
             </Animated.View>
           </View>
         )}
@@ -177,7 +177,7 @@ export function Flourish({ d, progress, login = false }: DesignProps & { progres
 
 function Letterhead({ d, progress, intro }: DesignProps & { progress: Clock; intro: Clock }) {
   const { unit, s, c } = d;
-  const branch = useMemo(() => floweringBranch(c.foil, c.bloom), [c]);
+  const branch = useMemo(() => floweringBranch(c.foil, c.bloom, c.campus.highlight), [c]);
   const seal = useAnimatedStyle(() => ({
     transform: [
       { translateY: -4 * unit * smooth(progress.value, 0.25, 0.71) },
@@ -241,7 +241,7 @@ function Letterhead({ d, progress, intro }: DesignProps & { progress: Clock; int
               borderColor: c.gilt,
               borderWidth: 1,
               borderRadius: s(55),
-              boxShadow: '0px 5px 15px #35144624',
+              boxShadow: '0px 5px 15px ' + c.softShadow,
             },
           ]}
         >
@@ -253,7 +253,7 @@ function Letterhead({ d, progress, intro }: DesignProps & { progress: Clock; int
                 height: s(104),
                 backgroundColor: '#fff',
                 borderRadius: s(52),
-                borderColor: '#eac795',
+                borderColor: c.rim,
                 borderWidth: 1,
               },
             ]}
@@ -353,7 +353,7 @@ function Navigation({ d, back, progress }: DesignProps & { back?: () => void; pr
               backgroundColor: c.base,
               padding: 6,
               borderRadius: 18,
-              boxShadow: '0 10px 28px #220c4426',
+              boxShadow: '0 10px 28px ' + c.softShadow,
             }}
           >
             {(['en', 'te'] as const).map((lang) => (
@@ -410,7 +410,7 @@ export function Help({ d }: DesignProps) {
           <Pressable
             accessibilityLabel="Dismiss"
             onPress={() => setShow(false)}
-            style={[StyleSheet.absoluteFill, { backgroundColor: '#1105226b' }]}
+            style={[StyleSheet.absoluteFill, { backgroundColor: c.backdrop }]}
           />
           <View
             style={{
@@ -488,7 +488,7 @@ export function EntranceFrame({ d, progress, back, sharesCampus, children }: Pro
       style={{
         flex: 1,
         alignItems: 'center',
-        backgroundColor: sharesCampus ? 'transparent' : dark ? '#100e21' : '#f1eaf5',
+        backgroundColor: sharesCampus ? 'transparent' : c.surround,
       }}
     >
       <StatusBar barStyle="light-content" />
@@ -500,7 +500,9 @@ export function EntranceFrame({ d, progress, back, sharesCampus, children }: Pro
           backgroundColor: sharesCampus ? 'transparent' : c.base,
         }}
       >
-        {!sharesCampus && <EntranceCampus {...{ progress, intro, unit, trim, sceneScale, dark }} />}
+        {!sharesCampus && (
+          <EntranceCampus {...{ progress, intro, unit, trim, sceneScale, dark }} colors={c.campus} />
+        )}
         <Scroll
           showsVerticalScrollIndicator={false}
           bounces={false}

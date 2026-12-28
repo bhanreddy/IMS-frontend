@@ -1,5 +1,7 @@
+import type { CampusPalette } from './entrancePalette';
+
 // The courtyard is a collection of live SVG primitives. No images or network requests.
-export function campusArt(night: boolean) {
+export function campusArt(night: boolean, colors: CampusPalette) {
   const repeat = (n: number, fn: (i: number) => string) => Array.from({ length: n }, (_, i) => fn(i)).join('');
   const g = (x: number, y: number, s: number, body: string) =>
     '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">' + body + '</g>';
@@ -59,17 +61,16 @@ export function campusArt(night: boolean) {
   );
   gradient('sun', [tint('#fff4bd', '#f6d7ff'), tint('#ffea9c88', '#c7b6ff44'), '#fcd39900'], true);
   gradient('wall', tint(['#eeaf85', '#ffe0a7', '#fff0c6'], ['#413468', '#866493', '#d08d6e']));
-  gradient('roof', tint(['#4b3884', '#7b4aa1', '#433679'], ['#12123b', '#3a3080', '#171843']));
+  gradient('roof', [colors.roof, colors.roofLight, colors.roof]);
   gradient('paving', tint(['#fff2c6', '#ffd99a', '#da9980'], ['#f5bd75', '#8e658a', '#423875']));
   gradient('room', tint(['#704360', '#b27572', '#eeb286'], ['#502459', '#f59a3e', '#923461']));
   gradient('hall', tint(['#fffad3', '#ffdf59', '#e99440'], ['#ffffa8', '#ffb326', '#d06b19']), true);
   gradient('gleam', ['#fffbcb', '#ffbc4d88', '#ff901100'], true);
-  const purple = tint('#523062', '#27174e'),
-    gold = tint('#ffd481', '#ffac39');
+  const shadow = night ? colors.iron : colors.edge,
+    gold = night ? colors.trim : colors.highlight;
   const ivory = tint('#fff1cf', '#e19874'),
     pink = tint('#e5a37a', '#865074');
-  const lower = tint('#5d3282', '#231547');
-  const navy = tint('#452865', '#131142');
+  const lower = colors.rail;
   const petals = tint(
     ['#482772', '#74378d', '#a456b6', '#c677d9', '#f9abf1', '#ffd3f5'],
     ['#160f49', '#282176', '#433595', '#7759db', '#a688f1', '#dfbada'],
@@ -139,11 +140,11 @@ export function campusArt(night: boolean) {
     'bay',
     r(0, 0, 30, 39, url('wall')) +
       p('M3 39V16A12 12 0 0 1 27 16V39Z', url('room'), pink, 1.2) +
-      p('M3 38V16Q3 1 18 4Q6 5 6 19V38Z', purple) +
-      r(10, 17, 12, 22, navy) +
-      r(11, 19, 10, 18, tint('#604674', '#ffc153')) +
-      r(15, 18, 1.5, 19, purple) +
-      r(10, 24, 12, 1.5, purple) +
+      p('M3 38V16Q3 1 18 4Q6 5 6 19V38Z', shadow) +
+      r(10, 17, 12, 22, shadow) +
+      r(11, 19, 10, 18, night ? gold : colors.roofLight) +
+      r(15, 18, 1.5, 19, shadow) +
+      r(10, 24, 12, 1.5, shadow) +
       r(0, 15, 5.2, 1.8, ivory) +
       r(25, 15, 5.2, 1.8, ivory) +
       (night ? dot(15, 13, 13, url('gleam')) + dot(15, 13, 1.5, '#ffffb5') : ''),
@@ -175,34 +176,34 @@ export function campusArt(night: boolean) {
   }
   scene +=
     p('M-7 271L39 251H361L410 271Z', url('roof')) +
-    repeat(3, (i) => r(37 - i * 12, 254 + 5 * i, 328 + i * 24, 1, '#c287dd55')) +
-    repeat(58, (i) => line('M' + (36 + i * 5.8) + ' 254 l' + (i - 29) * 0.25 + ' 16', navy, 0.45)) +
-    r(-4, 270, 409, 3, navy) +
+    repeat(3, (i) => r(37 - i * 12, 254 + 5 * i, 328 + i * 24, 1, colors.roofGlint + '55')) +
+    repeat(58, (i) => line('M' + (36 + i * 5.8) + ' 254 l' + (i - 29) * 0.25 + ' 16', shadow, 0.45)) +
+    r(-4, 270, 409, 3, shadow) +
     r(-4, 273, 409, 1, gold);
   // Central bell tower, clock, porch and flag.
   scene +=
-    r(199, 140, 1.6, 43, purple) +
+    r(199, 140, 1.6, 43, shadow) +
     dot(200, 140, 1.8, gold) +
     p('M201 142q10 0 19 7v6q-8-6-19-7Z', '#fb8c26') +
     p('M201 148q10 0 19 7v6q-8-6-19-7Z', '#fffff3') +
     p('M201 154q10 0 19 7v6q-8-6-19-7Z', '#16815c') +
     dot(210, 153.8, 2, '#153874') +
     r(178, 192, 44, 58, url('wall')) +
-    p('M173 192L200 174L227 192Z', url('roof'), purple, 1.25) +
-    r(172, 192, 56, 4, navy) +
+    p('M173 192L200 174L227 192Z', url('roof'), shadow, 1.25) +
+    r(172, 192, 56, 4, shadow) +
     r(174, 195, 52, 1.2, gold) +
     p('M188 236V215a12 12 0 0 1 24 0V236Z', url('room'), ivory, 2) +
-    line('M200 204V216', purple, 1.5) +
-    dot(200, 224, 2.4, navy) +
-    p('M192 223Q195 222 195 216A5 5 0 0 1 205 216Q205 222 208 223Z', gold, navy, 1.3) +
+    line('M200 204V216', shadow, 1.5) +
+    dot(200, 224, 2.4, shadow) +
+    p('M192 223Q195 222 195 216A5 5 0 0 1 205 216Q205 222 208 223Z', gold, shadow, 1.3) +
     r(168, 252, 64, 137, url('wall')) +
     r(168, 255, 5, 132, pink) +
     r(226, 255, 6, 132, ivory);
   def(
     'gable',
-    p('M-38 0L0 -20 38 0Z', url('roof'), navy, 2) +
+    p('M-38 0L0 -20 38 0Z', url('roof'), shadow, 2) +
       p('M-27 -2L0 -15 27 -2Z', lower) +
-      r(-39, -1, 78, 5, navy) +
+      r(-39, -1, 78, 5, shadow) +
       r(-38, 3, 76, 1.4, gold) +
       repeat(8, (i) => r(-30 + i * 8.2, 4, 3.2, 4, lower)),
   );
@@ -216,16 +217,16 @@ export function campusArt(night: boolean) {
         '<g transform="rotate(' +
         i * 30 +
         ' 200 282)">' +
-        r(199.65, 269.6, 0.7, i % 3 === 0 ? 2.4 : 1.4, navy) +
+        r(199.65, 269.6, 0.7, i % 3 === 0 ? 2.4 : 1.4, shadow) +
         '</g>',
     ) +
-    line('M191 276L200 282L207 275', navy, 1.15) +
-    dot(200, 282, 1.2, navy) +
+    line('M191 276L200 282L207 275', shadow, 1.15) +
+    dot(200, 282, 1.2, shadow) +
     instance('gable', 200, 320, 1.06) +
     p('M177 388V356A23 23 0 0 1 223 356V388Z', url('room'), lower, 2) +
     p('M181 388V356A19 19 0 0 1 219 356V388Z', url('hall'), gold, 1.5) +
     line('M181 356H219M200 356V337M200 356L187 343M200 356L213 343', ivory, 1) +
-    r(185, 357, 30, 31, '#fbbb43') +
+    r(185, 357, 30, 31, colors.trim) +
     r(189, 359, 22, 29, '#ffefb0') +
     p('M185 358L193 365V382L185 388Z M215 358L207 365V382L215 388Z', '#bc6334') +
     line('M189 358V385M211 358V385M193 365H207V382H193Z', ivory, 1.2) +
@@ -235,7 +236,7 @@ export function campusArt(night: boolean) {
     r(221, 355, 7, 33, ivory) +
     r(169, 351, 12, 4, pink) +
     r(219, 351, 12, 4, pink) +
-    repeat(4, (i) => r(170 - i * 3, 387 + i * 2.6, 60 + i * 6, 2.6, i % 2 ? pink : purple)) +
+    repeat(4, (i) => r(170 - i * 3, 387 + i * 2.6, 60 + i * 6, 2.6, i % 2 ? pink : shadow)) +
     dot(200, 353, 17, url('gleam'));
 
   // Jacarandas and framing branches.
@@ -260,9 +261,9 @@ export function campusArt(night: boolean) {
   scene +=
     line(
       'M-20 279Q6 214 9 148Q24 100 52 103M8 151Q50 58 97 33M46 77Q28 44 18 25M421 275Q400 180 362 179M374 189L392 139',
-      purple,
+      shadow,
       8,
-    ) + line('M0 188Q17 138 48 130L97 95M58 124L60 53M396 239L394 172L355 149M371 177L330 204', purple, 3);
+    ) + line('M0 188Q17 138 48 130L97 95M58 124L60 53M396 239L394 172L355 149M371 177L330 204', shadow, 3);
   for (const [x, y, s] of [
     [1, 218, 1.24],
     [33, 202, 1.53],
@@ -313,13 +314,13 @@ export function campusArt(night: boolean) {
     0,
     363,
     1,
-    p('M2 28V6Q2 0 9 0H74Q80 0 81 5L86 17Q90 17 90 22V28Z', tint('#ffbb27', '#e68425'), navy, 0.8) +
-      r(3, 18, 83, 2, navy) +
-      r(2, 24, 88, 1, navy) +
+    p('M2 28V6Q2 0 9 0H74Q80 0 81 5L86 17Q90 17 90 22V28Z', tint('#ffbb27', '#e68425'), shadow, 0.8) +
+      r(3, 18, 83, 2, shadow) +
+      r(2, 24, 88, 1, shadow) +
       r(4, 2, 71, 1.4, '#fff28e') +
       repeat(
         7,
-        (i) => r(6 + i * 9.5, 5, 8, 11, navy, 1) + r(6.5 + i * 9.5, 5, 7.3, 5, tint('#9ba4c0', '#545279'), 1),
+        (i) => r(6 + i * 9.5, 5, 8, 11, shadow, 1) + r(6.5 + i * 9.5, 5, 7.3, 5, tint('#9ba4c0', '#545279'), 1),
       ) +
       p('M74 5H79L83 16H74Z', '#56496e') +
       r(77, 21, 13, 3, ivory, 1) +
@@ -367,17 +368,18 @@ export function campusArt(night: boolean) {
   return '<svg viewBox="0 0 400 500"><defs>' + defs + '</defs>' + scene + '</svg>';
 }
 
-export function gateArt(id: string) {
+export function gateArt(id: string, colors: CampusPalette) {
   const brass = 'url(#gold' + id + ')',
     iron = 'url(#iron' + id + ')';
-  let s =
-    '<svg viewBox="0 0 218 224" xmlns="http://www.w3.org/2000/svg"><defs>' +
-    '<linearGradient id="gold' +
-    id +
-    '"><stop offset="0" stop-color="#a04f29"/><stop offset="0.27" stop-color="#e59737"/><stop offset="0.59" stop-color="#fff1a3"/><stop offset="1" stop-color="#ffc145"/></linearGradient>' +
-    '<linearGradient id="iron' +
-    id +
-    '"><stop offset="0" stop-color="#1f1336"/><stop offset="0.45" stop-color="#39215a"/><stop offset="0.85" stop-color="#5d3775"/><stop offset="1" stop-color="#a05a77"/></linearGradient></defs>';
+  let s = `<svg viewBox="0 0 218 224" xmlns="http://www.w3.org/2000/svg"><defs>
+    <linearGradient id="gold${id}">
+      <stop offset="0" stop-color="${colors.foil}"/><stop offset="0.27" stop-color="${colors.trim}"/>
+      <stop offset="0.59" stop-color="${colors.highlight}"/><stop offset="1" stop-color="${colors.trim}"/>
+    </linearGradient>
+    <linearGradient id="iron${id}">
+      <stop offset="0" stop-color="${colors.iron}"/><stop offset="0.45" stop-color="${colors.edge}"/>
+      <stop offset="0.85" stop-color="${colors.rail}"/><stop offset="1" stop-color="${colors.roofLight}"/>
+    </linearGradient></defs>`;
   for (let j = 0; j < 11; j++) {
     const x = 8 + j * 18.75,
       y = 56 + 15 * Math.cos(((x - 10) / 202) * Math.PI);
@@ -401,12 +403,20 @@ export function gateArt(id: string) {
   s +=
     '<g fill="none"><path d="' +
     arc +
-    '" stroke="#221339" stroke-width="7"/><path d="' +
+    '" stroke="' +
+    colors.iron +
+    '" stroke-width="7"/><path d="' +
     arc +
-    '" stroke="#ffbf52" transform="translate(0 -3.5)" stroke-width="2.2"/>' +
+    '" stroke="' +
+    colors.trim +
+    '" transform="translate(0 -3.5)" stroke-width="2.2"/>' +
     '<path d="' +
     arc +
-    '" transform="translate(0 20)" stroke="#342146" stroke-width="3"/><path d="M-2 168H218M-2 184H218" stroke="#281839" stroke-width="5"/></g>';
+    '" transform="translate(0 20)" stroke="' +
+    colors.edge +
+    '" stroke-width="3"/><path d="M-2 168H218M-2 184H218" stroke="' +
+    colors.iron +
+    '" stroke-width="5"/></g>';
   for (let j = 0; j < 11; j++) {
     const x = 17.5 + j * 18.75;
     s +=
@@ -414,21 +424,29 @@ export function gateArt(id: string) {
       x +
       '" cy="' +
       (71 + 15 * Math.cos(((x - 10) / 202) * Math.PI)) +
-      '" r="7.3" fill="none" stroke="#3a204b" stroke-width="1.8"/>';
+      '" r="7.3" fill="none" stroke="' +
+      colors.edge +
+      '" stroke-width="1.8"/>';
   }
   s +=
-    '<path d="M0 184h216v50H0Z" fill="#241438"/><path d="M0 188H216" stroke="#d98d40" stroke-width="1.5"/>' +
+    '<path d="M0 184h216v50H0Z" fill="' +
+    colors.iron +
+    '"/><path d="M0 188H216" stroke="' +
+    colors.foil +
+    '" stroke-width="1.5"/>' +
     '<rect x="205" y="36" width="12" height="198" rx="1.5" fill="' +
     iron +
     '"/>' +
     '<path d="M211 10C212 17 221 20 216 26L212 31H210L206 26C201 20 210 17 211 10ZM204 30H218V33H204ZM203 34H219V37H203Z" fill="' +
     brass +
     '"/>' +
-    '<path d="M206 40.5H216M206 48.5H216M206 163H216M206 61H216M206 148H216" stroke="#e6a854" stroke-width="2"/></svg>';
+    '<path d="M206 40.5H216M206 48.5H216M206 163H216M206 61H216M206 148H216" stroke="' +
+    colors.trim +
+    '" stroke-width="2"/></svg>';
   return s;
 }
 
-export function floweringBranch(foil: string, colors: readonly [string, string]) {
+export function floweringBranch(foil: string, colors: readonly [string, string], pollen: string) {
   const leaf = (x: number, y: number, rotation: number, s: number) =>
     '<path transform="translate(' +
     x +
@@ -449,7 +467,7 @@ export function floweringBranch(foil: string, colors: readonly [string, string])
         colors[i % 2] +
         '" d="M0 0C-8 -3 -5 -11 -2 -10L0 -8.7L2 -10C6 -10 7 -2 0 0Z"/>';
     }
-    return out + '<circle r="2.45" fill="#ffcb58"/><circle r="1" fill="#fff7cd"/></g>';
+    return out + '<circle r="2.45" fill="' + pollen + '"/><circle r="1" fill="#fff7cd"/></g>';
   };
   let s =
     '<g fill="' +
@@ -484,12 +502,18 @@ export const buttonArt =
   '<path d="M224 -9C279 4 305 57 366 35M247 -9C284 1 317 49 364 24"/></g>' +
   '<path d="M-5 44C28 55 59 5 72 26S44 38 78 29L106 23" stroke="#fff" stroke-width="1.35" stroke-linecap="round" stroke-dasharray="2.2 5.2" opacity=".52" fill="none"/>' +
   '<circle cx="300" cy="30" r="1.3" fill="#fff"/></svg>';
-export const foldedPlane =
+export const foldedPlane = (colors: CampusPalette) =>
   '<svg viewBox="0 0 32 28">' +
   '<path d="M1 10.8L31 1 21.8 27 13 18 9 23 8 15Z" fill="#fff"/>' +
-  '<path d="M8 15L31 1 13 18 9 23Z" fill="#ffce75"/>' +
-  '<path d="M9 23L11.5 16.5 15.3 19Z" fill="#e49738"/>' +
-  '<path d="M11.5 16.5L31 1 21.8 27Z" fill="#fff6db"/></svg>';
+  '<path d="M8 15L31 1 13 18 9 23Z" fill="' +
+  colors.fold +
+  '"/>' +
+  '<path d="M9 23L11.5 16.5 15.3 19Z" fill="' +
+  colors.foldShade +
+  '"/>' +
+  '<path d="M11.5 16.5L31 1 21.8 27Z" fill="' +
+  colors.highlight +
+  '"/></svg>';
 
 export const glyphs = {
   back: [22, 'M20 12H4m7-7-7 7 7 7'],

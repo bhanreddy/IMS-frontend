@@ -4,7 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { isTelugu } from '../../utils/lang';
 import { useTheme } from '../../hooks/useTheme';
-import { SCHOOL_CONFIG } from '../../constants/schoolConfig';
+import { SCHOOL_CONFIG, schoolTheme } from '../../constants/schoolConfig';
+import { entrancePalette } from './entrancePalette';
 
 const fonts = {
   CampusBody: require('../../../assets/fonts/entrance/CampusBody.ttf'),
@@ -16,60 +17,11 @@ const fonts = {
   CampusTelugu: require('../../../assets/fonts/entrance/CampusTelugu.ttf'),
 };
 
-const day = {
-  base: '#fffcf8',
-  paper: '#fff9f3',
-  halo: '#fff4df',
-  ink: '#2b1c39',
-  title: '#301547',
-  text: '#615670',
-  link: '#6b2fa0',
-  line: '#dfd8e7',
-  field: '#fff',
-  hint: '#74697d',
-  focus: '#8e46ce1c',
-  glass: 'rgba(255,254,249,.89)',
-  glassLine: '#ffffffac',
-  chrome: '#2e1d49',
-  stamp: '#976023',
-  foil: '#cd8e38',
-  gilt: '#f3c57a',
-  flourish: '#e7a139',
-  bloom: ['#a373cb', '#7b40ae'],
-  button: ['#8a49d2', '#7131b5', '#531792'],
-  shade: '#6427a049',
-  error: '#b32635',
-  qr: ['#f4edff', '#faf6ff'],
-  qrLine: '#e4d4f4',
-  print: '#661fac09',
-} as const;
-const night = {
-  base: '#141126',
-  paper: '#1c1634',
-  halo: '#3b245a',
-  ink: '#fff9f4',
-  title: '#fff1d5',
-  text: '#cfc5de',
-  link: '#d9b8ff',
-  line: '#534768',
-  field: '#282240',
-  hint: '#bcb2ca',
-  focus: '#cda1ff26',
-  glass: '#17142dcc',
-  glassLine: '#ffffff40',
-  chrome: '#fff9f2',
-  stamp: '#ffcb7d',
-  foil: '#f1ba64',
-  gilt: '#c08b42',
-  flourish: '#ffbd61',
-  bloom: ['#e1c5ff', '#bb84ee'],
-  button: ['#9451e0', '#7434c5', '#6c2ac0'],
-  shade: '#0605115e',
-  error: '#ff99a4',
-  qr: ['#30224a', '#261e40'],
-  qrLine: '#594174',
-  print: '#c096ff09',
-} as const;
+// The release process supplies a different schoolConfig for each build.
+// Resolve both modes once, outside the animation and input render paths.
+const brand = schoolTheme.light.colors;
+const day = entrancePalette(brand, brand, SCHOOL_CONFIG.theme.accent, false);
+const night = entrancePalette(brand, schoolTheme.dark.colors, SCHOOL_CONFIG.theme.accent, true);
 
 // The artwork is drawn on a 400 × 864 canvas. On short screens reduce the
 // sky and the spaces between rows, keeping controls large and scrollable.
