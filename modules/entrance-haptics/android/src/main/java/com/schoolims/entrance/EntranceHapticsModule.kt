@@ -13,6 +13,9 @@ class EntranceHapticsModule : Module() {
     AsyncFunction("play") { times: List<Int>, strengths: List<Double> ->
       motor.play(times, strengths)
     }.runOnQueue(Queues.MAIN)
+    AsyncFunction("glide") { milliseconds: Int ->
+      motor.glide(milliseconds)
+    }.runOnQueue(Queues.MAIN)
     AsyncFunction("cancel") { motor.cancel() }.runOnQueue(Queues.MAIN)
     OnActivityEntersBackground { motor.cancel() }
     OnDestroy { motor.cancel() }

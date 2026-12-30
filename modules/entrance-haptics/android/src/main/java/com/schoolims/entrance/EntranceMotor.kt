@@ -32,8 +32,12 @@ internal class EntranceMotor(private val currentActivity: () -> android.app.Acti
     playing = null
   }
 
+  fun glide(milliseconds: Int) {
+    if (milliseconds in 150..450) play(listOf(0, milliseconds), listOf(0.1, 0.1), true)
+  }
+
   @Suppress("DEPRECATION")
-  fun play(times: List<Int>, strengths: List<Double>) {
+  fun play(times: List<Int>, strengths: List<Double>, smooth: Boolean = false) {
     val activity = currentActivity() ?: return
     val view = activity.window.decorView
     if (!view.hasWindowFocus() || !view.isHapticFeedbackEnabled ||
@@ -45,7 +49,15 @@ internal class EntranceMotor(private val currentActivity: () -> android.app.Acti
     } else activity.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
     if (motor == null || !motor.hasVibrator()) return
 
-    val effect = if (Build.VERSION.SDK_INT >= 31) {
+    // Only amplitude-capable motors can produce a continuous soft ramp.
+    // On a fixed-power motor use a single system tick instead of a long buzz.
+    val effect = if (smooth && Build.VERSION.SDK_INT >= 26 && motor.hasAmplitudeControl()) {
+      val levels = intArrayOf(12, 24, 38, 48, 44, 37, 30, 23, 17, 12, 8, 4)
+      val lengths = LongArray(levels.size) { i ->
+        ((i + 1) * times.last() / levels.size - i * times.last() / levels.size).toLong()
+      }
+      VibrationEffect.createWaveform(lengths, levels, -1)
+    } else if (!smooth && Build.VERSION.SDK_INT >= 31) {
       runCatching { compose(motor, times, strengths) }.getOrNull()
     } else null
     val pattern = effect ?: if (Build.VERSION.SDK_INT >= 26 && motor.hasAmplitudeControl()) {
@@ -54,7 +66,7 @@ internal class EntranceMotor(private val currentActivity: () -> android.app.Acti
     } else null
     if (pattern == null) {
       // An on/off motor would play every grain at full power. Use just the system detent.
-      main.postDelayed(click, times.last().toLong())
+      main.postDelayed(click, if (smooth) 0L else times.last().toLong())
       return
     }
     if (Build.VERSION.SDK_INT >= 33) {

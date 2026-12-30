@@ -200,7 +200,7 @@ function ThemeSyncWrapper({ playUpdate }: { playUpdate: PlayStoreUpdateControlle
   const isWeb = Platform.OS === 'web';
   const isMobileWeb = isWeb && width < WEB_DESKTOP_RIBBON_MIN_WIDTH;
   const pathname = usePathname();
-  const campus = pathname === '/admin/dashboard';
+  const campus = pathname === '/admin/dashboard' || pathname === '/accounts/dashboard';
   const entrance = pathname === '/welcome' || pathname === '/login';
   const usesMobileRibbon = !isWeb || isMobileWeb;
 

@@ -13,6 +13,9 @@ public class EntranceHapticsModule: Module {
     AsyncFunction("play") { [feedback] (times: [Int], gains: [Double]) in
       try? feedback.play(times, gains)
     }.runOnQueue(queue)
+    AsyncFunction("glide") { [feedback] (milliseconds: Int) in
+      try feedback.glide(milliseconds)
+    }.runOnQueue(queue)
     AsyncFunction("cancel") { [feedback] in
       feedback.cancel()
     }.runOnQueue(queue)
@@ -55,6 +58,27 @@ private final class EntranceFeedback {
       ], relativeTime: Double(times[i]) / 1000)
     }
     let pattern = try CHHapticPattern(events: events, parameters: [])
+    player = try engine.makePlayer(with: pattern)
+    try player?.start(atTime: CHHapticTimeImmediate)
+  }
+
+  func glide(_ milliseconds: Int) throws {
+    guard (150...450).contains(milliseconds) else { return }
+    cancel()
+    try prepare()
+    guard let engine else { return }
+    let duration = Double(milliseconds) / 1000
+    let touch = CHHapticEvent(eventType: .hapticContinuous, parameters: [
+      CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.32),
+      CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.16)
+    ], relativeTime: 0, duration: duration)
+    let ramp = CHHapticParameterCurve(parameterID: .hapticIntensityControl, controlPoints: [
+      .init(relativeTime: 0, value: 0.18),
+      .init(relativeTime: duration * 0.25, value: 1),
+      .init(relativeTime: duration * 0.7, value: 0.34),
+      .init(relativeTime: duration, value: 0)
+    ], relativeTime: 0)
+    let pattern = try CHHapticPattern(events: [touch], parameterCurves: [ramp])
     player = try engine.makePlayer(with: pattern)
     try player?.start(atTime: CHHapticTimeImmediate)
   }
